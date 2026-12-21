@@ -80,8 +80,6 @@ const SELECT_CLASS =
 const CARD_CLASS = 'rounded-md border p-3 transition-colors'
 const CARD_ACTIVE = 'border-ed-accent-line bg-ed-hover'
 const CARD_IDLE = 'border-ed-line-strong bg-ed-fill hover:border-ed-text hover:bg-ed-hover'
-const STUDIO_BACKDROPS = BACKDROP_LIST.filter((preset) => preset.group === 'studio')
-const KORDEN_BACKDROPS = BACKDROP_LIST.filter((preset) => preset.group === 'korden')
 const CHIP_ACTIVE = 'border-ed-accent-line bg-[#ff6b5e] text-ed-on-accent'
 const CHIP_IDLE =
   'border-ed-line-strong text-ed-muted-2 hover:border-ed-text hover:bg-ed-hover hover:text-ed-text'
@@ -561,8 +559,8 @@ export function EditorPanel({
       : STICKERS_LIST.filter((item) => item.category === stickerCat)
 
   return (
-    <div className="relative flex flex-col rounded-lg border border-ed-line bg-ed-panel shadow-[0_18px_40px_-20px_rgba(0,0,0,0.7)] lg:h-full lg:overflow-hidden">
-      <div className="min-h-0 flex-1 p-4 sm:p-5 lg:overflow-y-auto">
+    <div className="relative flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-ed-line bg-ed-panel shadow-[0_18px_40px_-20px_rgba(0,0,0,0.7)]">
+      <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ed-highlight">
             Langkah {stepIndex + 1} dari {EDITOR_STEPS.length}
@@ -576,12 +574,14 @@ export function EditorPanel({
             ))}
           </div>
         </div>
-        <h2 className="mt-1.5 font-display text-2xl font-semibold leading-tight text-ed-text">
+        <h2 className="mt-1 font-display text-xl font-semibold leading-tight text-ed-text sm:mt-1.5 sm:text-2xl">
           {meta?.title}
         </h2>
-        <p className="mt-1 text-[13px] leading-relaxed text-ed-muted">{meta?.hint}</p>
+        <p className="mt-0.5 text-xs leading-relaxed text-ed-muted sm:mt-1 sm:text-[13px]">
+          {meta?.hint}
+        </p>
 
-        <div className="mt-4 space-y-5">
+        <div className="mt-3 space-y-4 sm:mt-4 sm:space-y-5">
           {step === 'frame' ? (
             <>
               <section>
@@ -905,14 +905,14 @@ export function EditorPanel({
               <section className="border-t border-ed-line pt-4">
                 <SectionTitle
                   aside={
-                    <span className="text-xs text-ed-muted">{BACKDROP_LIST.length} latar</span>
+                    <span className="text-xs text-ed-muted">{BACKDROP_LIST.length} korden</span>
                   }
                 >
-                  Latar pas foto
+                  Latar korden
                 </SectionTitle>
                 <p className="mt-1 text-xs leading-relaxed text-ed-muted">
-                  Ganti latar asli di semua jepretan dengan warna studio atau korden yang sama, jadi
-                  seolah difoto di satu lokasi. Wajah dan badan dipisahkan otomatis di browser ini.
+                  Ganti latar asli di semua jepretan dengan korden yang sama, jadi seolah difoto di
+                  satu lokasi. Wajah dan badan dipisahkan otomatis di browser ini.
                 </p>
                 {activeBackdrop && backdropState === 'loading' ? (
                   <p role="status" className="mt-2 flex items-center gap-2 text-xs text-ed-muted-2">
@@ -969,21 +969,9 @@ export function EditorPanel({
                     ) : null}
                   </button>
 
-                  <p className="mt-4 text-xs font-semibold text-ed-muted-2">Warna studio</p>
+                  <p className="mt-4 text-xs font-semibold text-ed-muted-2">Pilih korden</p>
                   <div className="mt-2 grid grid-cols-3 gap-2">
-                    {STUDIO_BACKDROPS.map((preset) => (
-                      <BackdropTile
-                        key={preset.id}
-                        preset={preset}
-                        active={doc.backdropId === preset.id}
-                        onPick={() => actions.setBackdrop(preset.id)}
-                      />
-                    ))}
-                  </div>
-
-                  <p className="mt-4 text-xs font-semibold text-ed-muted-2">Korden</p>
-                  <div className="mt-2 grid grid-cols-3 gap-2">
-                    {KORDEN_BACKDROPS.map((preset) => (
+                    {BACKDROP_LIST.map((preset) => (
                       <BackdropTile
                         key={preset.id}
                         preset={preset}
@@ -1684,7 +1672,7 @@ export function EditorPanel({
         </div>
       </div>
 
-      <div className="sticky bottom-0 z-10 flex items-center justify-between gap-2 border-t border-ed-line bg-ed-panel/95 px-4 py-3 backdrop-blur-sm sm:px-5 lg:static">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-ed-line bg-ed-panel/95 px-4 py-3 backdrop-blur-sm sm:px-5">
         <button
           type="button"
           onClick={onPrev}

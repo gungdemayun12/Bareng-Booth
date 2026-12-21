@@ -94,7 +94,7 @@ const ZOOM_STEP = 0.25
 const ICON_BTN =
   'inline-flex h-11 items-center justify-center gap-1.5 rounded-md border border-ed-line-strong px-3 text-[13px] font-semibold text-ed-text transition-colors hover:bg-ed-hover disabled:cursor-not-allowed disabled:opacity-40'
 const QUICK_BTN =
-  'inline-flex h-11 w-11 items-center justify-center rounded-md border border-ed-line-strong text-ed-text transition-colors hover:bg-ed-hover'
+  'inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-md border border-ed-line-strong text-ed-text transition-colors hover:bg-ed-hover disabled:cursor-not-allowed disabled:opacity-40'
 const ZOOM_BTN =
   'inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-sm text-ed-text transition-colors hover:bg-ed-hover disabled:cursor-not-allowed disabled:opacity-40'
 
@@ -1183,61 +1183,112 @@ export function Editor({
     fitScale > 0 ? Math.max(1, Math.round(layoutDef.canvasHeight * fitScale * zoom)) : null
   const zoomPercent = Math.round(zoom * 100)
 
+  const zoomControls = (
+    <div
+      role="group"
+      aria-label="Zoom pratinjau"
+      className="flex items-center gap-0.5 rounded-md border border-ed-line-strong bg-ed-panel p-0.5"
+    >
+      <button
+        type="button"
+        aria-label="Perkecil pratinjau"
+        title="Perkecil"
+        disabled={zoom <= ZOOM_MIN + 0.001}
+        onClick={() => zoomTo(zoomRef.current - ZOOM_STEP)}
+        className={ZOOM_BTN}
+      >
+        <Minus size={18} strokeWidth={1.5} aria-hidden="true" />
+      </button>
+      <span
+        aria-live="polite"
+        className="min-w-9 text-center text-xs font-semibold tabular-nums text-ed-text"
+      >
+        <span className="sr-only">Zoom </span>
+        {zoomPercent}%
+      </span>
+      <button
+        type="button"
+        aria-label="Perbesar pratinjau"
+        title="Perbesar"
+        disabled={zoom >= ZOOM_MAX - 0.001}
+        onClick={() => zoomTo(zoomRef.current + ZOOM_STEP)}
+        className={ZOOM_BTN}
+      >
+        <Plus size={18} strokeWidth={1.5} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        aria-label="Pas layar"
+        title="Pas layar"
+        disabled={zoom <= ZOOM_MIN + 0.001}
+        onClick={() => zoomTo(ZOOM_MIN)}
+        className={ZOOM_BTN}
+      >
+        <Maximize2 size={17} strokeWidth={1.5} aria-hidden="true" />
+      </button>
+    </div>
+  )
+
   return (
     <section
-      className="editor-workspace min-h-[calc(100vh-4rem)] py-5 sm:py-7 lg:flex lg:h-[calc(100vh-4rem)] lg:flex-col lg:overflow-hidden lg:py-5"
+      className="editor-workspace flex h-[calc(100dvh-4rem)] flex-col overflow-hidden py-3 sm:py-4 lg:h-[calc(100vh-4rem)] lg:py-5"
       aria-labelledby="editor-heading"
     >
-      <div className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col px-4 sm:px-6 lg:min-h-0">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
+      <div className="mx-auto flex min-h-0 w-full max-w-[1320px] flex-1 flex-col px-4 sm:px-6">
+        <div className="flex items-center justify-between gap-2 sm:flex-wrap sm:items-start sm:gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-1 sm:block">
             {onBack ? (
               <button
                 type="button"
                 onClick={onBack}
-                className="-ml-3 mb-1 inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-md px-3 text-[13px] font-semibold text-ed-muted-2 transition-colors hover:bg-ed-hover hover:text-ed-text"
+                className="-ml-2 inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-[13px] font-semibold text-ed-muted-2 transition-colors hover:bg-ed-hover hover:text-ed-text sm:-ml-3 sm:mb-1 sm:px-3"
               >
                 <ArrowLeft size={18} strokeWidth={1.5} aria-hidden="true" />
-                {backLabel}
+                <span className="sm:hidden">Kembali</span>
+                <span className="hidden sm:inline">{backLabel}</span>
               </button>
             ) : null}
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-ed-highlight">
-              {headerEyebrow}
-            </p>
-            <h1
-              id="editor-heading"
-              className="mt-1 font-display text-2xl font-semibold leading-tight text-ed-text sm:text-3xl"
-            >
-              {headerTitle}
-            </h1>
+            <div className="min-w-0 flex-1 sm:block">
+              <p className="hidden text-[11px] font-semibold uppercase tracking-[0.16em] text-ed-highlight sm:block">
+                {headerEyebrow}
+              </p>
+              <h1
+                id="editor-heading"
+                className="truncate text-[15px] font-semibold leading-tight text-ed-text sm:mt-1 sm:font-display sm:text-2xl lg:text-3xl"
+              >
+                {headerTitle}
+              </h1>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              aria-label="Batalkan perubahan terakhir"
-              title="Batalkan (Ctrl+Z)"
-              disabled={!history.canUndo}
-              onClick={undo}
-              className={ICON_BTN}
-            >
-              <Undo2 size={18} strokeWidth={1.5} aria-hidden="true" />
-              <span className="hidden sm:inline">Urungkan</span>
-            </button>
-            <button
-              type="button"
-              aria-label="Ulangi perubahan"
-              title="Ulangi (Ctrl+Shift+Z)"
-              disabled={!history.canRedo}
-              onClick={redo}
-              className={ICON_BTN}
-            >
-              <Redo2 size={18} strokeWidth={1.5} aria-hidden="true" />
-              <span className="hidden sm:inline">Ulangi</span>
-            </button>
-            <button type="button" onClick={handleReset} className={ICON_BTN}>
-              <RotateCcw size={17} strokeWidth={1.5} aria-hidden="true" />
-              Reset
-            </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <div className="hidden items-center gap-1.5 lg:flex">
+              <button
+                type="button"
+                aria-label="Batalkan perubahan terakhir"
+                title="Batalkan (Ctrl+Z)"
+                disabled={!history.canUndo}
+                onClick={undo}
+                className={ICON_BTN}
+              >
+                <Undo2 size={18} strokeWidth={1.5} aria-hidden="true" />
+                <span className="hidden sm:inline">Urungkan</span>
+              </button>
+              <button
+                type="button"
+                aria-label="Ulangi perubahan"
+                title="Ulangi (Ctrl+Shift+Z)"
+                disabled={!history.canRedo}
+                onClick={redo}
+                className={ICON_BTN}
+              >
+                <Redo2 size={18} strokeWidth={1.5} aria-hidden="true" />
+                <span className="hidden sm:inline">Ulangi</span>
+              </button>
+              <button type="button" onClick={handleReset} className={ICON_BTN}>
+                <RotateCcw size={17} strokeWidth={1.5} aria-hidden="true" />
+                Reset
+              </button>
+            </div>
             <button
               type="button"
               onClick={() => setExportOpen(true)}
@@ -1249,17 +1300,17 @@ export function Editor({
           </div>
         </div>
 
-        <nav aria-label="Langkah editor" className="mt-5">
-          <ol className="flex gap-1.5 overflow-x-auto pb-1.5">
+        <nav aria-label="Langkah editor" className="mt-3 shrink-0 lg:mt-5">
+          <ol className="grid grid-cols-4 gap-1.5 sm:grid-cols-7 lg:flex lg:gap-1.5 lg:overflow-x-auto lg:pb-1.5">
             {EDITOR_STEPS.map((item, index) => {
               const active = step === item.id
               return (
-                <li key={item.id} className="shrink-0">
+                <li key={item.id} className="min-w-0 lg:shrink-0">
                   <button
                     type="button"
                     aria-current={active ? 'step' : undefined}
                     onClick={() => setStep(item.id)}
-                    className={`inline-flex h-11 cursor-pointer items-center gap-2 rounded-pill border px-3 text-[13px] font-semibold transition-colors ${
+                    className={`inline-flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-pill border px-1.5 text-[12px] font-semibold transition-colors lg:w-auto lg:px-3 lg:text-[13px] ${
                       active
                         ? 'border-ed-accent-line bg-[#ff6b5e] text-ed-on-accent'
                         : 'border-ed-line-strong bg-ed-fill text-ed-muted-2 hover:border-ed-text hover:bg-ed-hover hover:text-ed-text'
@@ -1267,7 +1318,7 @@ export function Editor({
                   >
                     <span
                       aria-hidden="true"
-                      className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums ${
+                      className={`hidden h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums lg:flex ${
                         active ? 'bg-[#1f1b2d] text-[#fff8f0]' : 'bg-ed-hover text-ed-text'
                       }`}
                     >
@@ -1281,9 +1332,9 @@ export function Editor({
           </ol>
         </nav>
 
-        <div className="mt-5 grid gap-5 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_390px] xl:grid-cols-[minmax(0,1fr)_430px]">
-          <div className="flex min-w-0 flex-col lg:min-h-0">
-            <div className="relative flex h-[min(60vh,540px)] min-h-[320px] flex-col sm:h-[min(64vh,620px)] lg:h-auto lg:min-h-0 lg:flex-1">
+        <div className="mt-3 grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-3 lg:mt-5 lg:grid-cols-[minmax(0,1fr)_390px] lg:grid-rows-[minmax(0,1fr)] lg:gap-5 xl:grid-cols-[minmax(0,1fr)_430px]">
+          <div className="flex min-h-0 min-w-0 flex-col lg:min-h-0">
+            <div className="relative flex h-[min(27dvh,250px)] min-h-[180px] shrink-0 flex-col sm:h-[min(36dvh,340px)] lg:h-auto lg:min-h-0 lg:flex-1">
               <div
                 ref={viewportRef}
                 className="relative min-h-0 flex-1 overflow-auto overscroll-contain rounded-lg border border-ed-line bg-ed-stage p-3 sm:p-5"
@@ -1304,7 +1355,7 @@ export function Editor({
                       onPointerUp={finishPointer}
                       onPointerCancel={finishPointer}
                       role="img"
-                      aria-label="Pratinjau hasil photobooth. Pilih stiker atau teks di kanvas lalu geser untuk memindahkannya. Gunakan tombol zoom di pojok kanan atas untuk memperbesar pratinjau."
+                      aria-label="Pratinjau hasil photobooth. Pilih stiker atau teks di kanvas lalu geser untuk memindahkannya. Gunakan tombol zoom di dekat pratinjau untuk memperbesar tampilan."
                       className={`block touch-none select-none rounded-md shadow-[0_20px_50px_-20px_rgba(0,0,0,0.85)] ${
                         displayWidth && displayHeight
                           ? 'h-full w-full'
@@ -1317,70 +1368,68 @@ export function Editor({
               {backdropState === 'loading' && backdropKey ? (
                 <span
                   role="status"
-                  className="pointer-events-none absolute left-3 top-3 z-20 inline-flex items-center gap-2 rounded-pill border border-ed-line bg-ed-panel/95 px-3 py-1.5 text-xs font-medium text-ed-text shadow-sticker sm:left-4 sm:top-4"
+                  className="pointer-events-none absolute left-3 top-3 z-20 inline-flex max-w-[calc(100%-80px)] items-center gap-2 rounded-pill border border-ed-line bg-ed-panel/95 px-2.5 py-1.5 text-[11px] font-medium text-ed-text shadow-sticker sm:left-4 sm:top-4 sm:px-3 sm:text-xs"
                 >
                   <span
                     aria-hidden="true"
-                    className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-ed-focus border-t-transparent motion-reduce:animate-none"
+                    className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-ed-focus border-t-transparent motion-reduce:animate-none"
                   />
-                  Memproses latar pas foto
+                  <span className="sm:hidden">Memproses latar</span>
+                  <span className="hidden sm:inline">Memproses latar pas foto</span>
                 </span>
               ) : null}
-              <div className="mt-2 flex shrink-0 items-center justify-between gap-2">
-                <p className="hidden text-xs leading-relaxed text-ed-muted lg:block">
+              <div className="mt-2 hidden shrink-0 items-center justify-between gap-2 lg:flex">
+                <p className="text-xs leading-relaxed text-ed-muted">
                   Gulir sambil menekan Ctrl untuk zoom, atau cubit di layar sentuh.
                 </p>
-                <div
-                  role="group"
-                  aria-label="Zoom pratinjau"
-                  className="ml-auto flex items-center gap-0.5 rounded-md border border-ed-line-strong bg-ed-panel p-1"
-                >
-                  <button
-                    type="button"
-                    aria-label="Perkecil pratinjau"
-                    title="Perkecil"
-                    disabled={zoom <= ZOOM_MIN + 0.001}
-                    onClick={() => zoomTo(zoomRef.current - ZOOM_STEP)}
-                    className={ZOOM_BTN}
-                  >
-                    <Minus size={18} strokeWidth={1.5} aria-hidden="true" />
-                  </button>
-                  <span
-                    aria-live="polite"
-                    className="min-w-12 text-center text-xs font-semibold tabular-nums text-ed-text"
-                  >
-                    <span className="sr-only">Zoom </span>
-                    {zoomPercent}%
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="Perbesar pratinjau"
-                    title="Perbesar"
-                    disabled={zoom >= ZOOM_MAX - 0.001}
-                    onClick={() => zoomTo(zoomRef.current + ZOOM_STEP)}
-                    className={ZOOM_BTN}
-                  >
-                    <Plus size={18} strokeWidth={1.5} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Pas layar"
-                    title="Pas layar"
-                    disabled={zoom <= ZOOM_MIN + 0.001}
-                    onClick={() => zoomTo(ZOOM_MIN)}
-                    className={ZOOM_BTN}
-                  >
-                    <Maximize2 size={17} strokeWidth={1.5} aria-hidden="true" />
-                  </button>
-                </div>
+                {zoomControls}
               </div>
             </div>
 
+            <div className="mt-2 flex shrink-0 items-center justify-between gap-2 lg:hidden">
+              <div
+                role="group"
+                aria-label="Riwayat perubahan"
+                className="flex items-center gap-0.5 rounded-md border border-ed-line-strong bg-ed-panel p-0.5"
+              >
+                <button
+                  type="button"
+                  aria-label="Batalkan perubahan terakhir"
+                  title="Batalkan"
+                  disabled={!history.canUndo}
+                  onClick={undo}
+                  className={QUICK_BTN}
+                >
+                  <Undo2 size={18} strokeWidth={1.5} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Ulangi perubahan"
+                  title="Ulangi"
+                  disabled={!history.canRedo}
+                  onClick={redo}
+                  className={QUICK_BTN}
+                >
+                  <Redo2 size={18} strokeWidth={1.5} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Reset semua perubahan"
+                  title="Reset semua perubahan"
+                  onClick={handleReset}
+                  className={QUICK_BTN}
+                >
+                  <RotateCcw size={18} strokeWidth={1.5} aria-hidden="true" />
+                </button>
+              </div>
+              {zoomControls}
+            </div>
+
             {selectedSticker || selectedText ? (
-              <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-ed-line bg-ed-panel px-3 py-2">
+              <div className="mt-2 flex items-center gap-2 overflow-x-auto rounded-md border border-ed-line bg-ed-panel px-3 py-2 lg:mt-3 lg:flex-wrap lg:overflow-visible">
                 {selectedSticker ? (
                   <>
-                    <span className="flex items-center gap-2 text-xs font-semibold text-ed-text">
+                    <span className="flex shrink-0 items-center gap-2 text-xs font-semibold text-ed-text">
                       {selectedSticker.src ? (
                         <img
                           src={selectedSticker.src}
@@ -1392,7 +1441,7 @@ export function Editor({
                       ) : null}
                       {stickerDef?.name ?? 'Stiker unggahan'}
                     </span>
-                    <div className="ml-auto flex flex-wrap items-center gap-1">
+                    <div className="ml-auto flex shrink-0 items-center gap-1">
                       <button
                         type="button"
                         aria-label="Kecilkan stiker"
@@ -1475,13 +1524,13 @@ export function Editor({
                   </>
                 ) : selectedText ? (
                   <>
-                    <span className="text-xs font-semibold text-ed-text">
+                    <span className="shrink-0 text-xs font-semibold text-ed-text">
                       Teks terpilih: {selectedText.label}
                     </span>
                     <button
                       type="button"
                       onClick={() => actions.removeText(selectedText.id)}
-                      className="ml-auto inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-md border border-ed-danger px-3 text-xs font-semibold text-ed-danger-text transition-colors hover:bg-ed-danger/15"
+                      className="ml-auto inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-ed-danger px-3 text-xs font-semibold text-ed-danger-text transition-colors hover:bg-ed-danger/15"
                     >
                       <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
                       Hapus teks
@@ -1492,7 +1541,11 @@ export function Editor({
             ) : null}
 
             {photos.length > 0 ? (
-              <div className="mt-3 flex items-center gap-2.5">
+              <div
+                className={`mt-2 items-center gap-2.5 lg:mt-3 lg:flex ${
+                  step === 'potongan' ? 'flex' : 'hidden'
+                }`}
+              >
                 <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.12em] text-ed-muted">
                   Jepretan
                 </span>
@@ -1509,7 +1562,7 @@ export function Editor({
                           setCropIndex(index)
                           setStep('potongan')
                         }}
-                        className={`relative h-14 w-14 shrink-0 cursor-pointer overflow-hidden rounded-md border-2 bg-ed-stage transition-colors ${
+                        className={`relative h-12 w-12 shrink-0 cursor-pointer overflow-hidden rounded-md border-2 bg-ed-stage transition-colors sm:h-14 sm:w-14 ${
                           active
                             ? 'border-ed-accent-line'
                             : 'border-ed-line-strong hover:border-ed-text'
@@ -1535,7 +1588,7 @@ export function Editor({
               </div>
             ) : null}
 
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-ed-muted">
+            <div className="mt-3 hidden flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-ed-muted lg:flex">
               <p>
                 Geser stiker atau teks langsung di kanvas. Tombol panah untuk menggeser, [ dan ]
                 untuk memutar, Delete untuk menghapus. Perbesar pratinjau lewat tombol zoom atau
@@ -1545,7 +1598,7 @@ export function Editor({
             </div>
           </div>
 
-          <aside className="min-w-0 lg:min-h-0">
+          <aside className="min-h-0 min-w-0">
             <EditorPanel
               layoutId={activeLayoutId}
               doc={doc}

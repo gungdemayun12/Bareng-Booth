@@ -248,6 +248,12 @@
   color: var(--ed-text);
 }
 
+/* Editor memakai tinggi layar penuh; halaman di belakangnya tidak ikut bergulir. */
+html:has(.editor-workspace),
+body:has(.editor-workspace) {
+  overflow: hidden;
+}
+
 .editor-workspace :focus-visible {
   outline-color: var(--ed-focus);
 }

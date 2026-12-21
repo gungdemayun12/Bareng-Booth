@@ -227,11 +227,11 @@ export function RoomBooth({
   const isLive = camera.status === 'live'
 
   return (
-    <div className="container-page py-8 sm:py-10">
+    <div className="container-page pt-5 pb-10 sm:pt-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Eyebrow>Room {code} · Sesi berlangsung</Eyebrow>
-          <h1 className="mt-2 max-w-[24ch] text-balance text-3xl leading-tight tracking-tight sm:text-4xl">
+          <h1 className="mt-2 max-w-[24ch] text-balance text-2xl leading-tight tracking-tight sm:text-4xl">
             Jepretan berjalan serempak
           </h1>
         </div>
@@ -259,7 +259,7 @@ export function RoomBooth({
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.35fr_0.65fr] lg:items-start">
         <div className="flex min-w-0 flex-col gap-5">
           <div className="overflow-hidden rounded-lg border-2 border-[#1f1b2d] bg-[#1f1b2d] shadow-sticker">
-            <div className={cn('relative aspect-video w-full', !isLive && 'min-h-[340px]')}>
+            <div className={cn('relative aspect-video w-full min-h-[240px] sm:min-h-0', !isLive && 'sm:min-h-[340px]')}>
               <video
                 ref={videoRef}
                 playsInline
@@ -351,24 +351,31 @@ export function RoomBooth({
                       ? 'Semua jadwal selesai. Menunggu semua peserta selesai mengunggah.'
                       : 'Menyiapkan jepretan berikutnya.'}
                 </p>
-                {camera.status === 'live' && camera.devices.length > 1 ? (
-                  <label className="flex items-center gap-2 text-[13px] text-ink-soft">
-                    <span className="font-medium">Kamera</span>
-                    <select
-                      value={camera.deviceId ?? ''}
-                      onChange={(event) => {
-                        if (event.target.value) void camera.selectDevice(event.target.value)
-                      }}
-                      className="h-11 max-w-[190px] rounded-sm border border-field bg-surface px-2 text-sm text-ink focus:border-ink/50 focus:outline-none"
-                    >
-                      {camera.devices.map((device, index) => (
-                        <option key={device.deviceId} value={device.deviceId}>
-                          {device.label || `Kamera ${index + 1}`}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ) : null}
+                <div className="flex flex-wrap items-center gap-2">
+                  {camera.status === 'live' && camera.devices.length > 1 ? (
+                    <label className="flex items-center gap-2 text-[13px] text-ink-soft">
+                      <span className="font-medium">Kamera</span>
+                      <select
+                        value={camera.deviceId ?? ''}
+                        onChange={(event) => {
+                          if (event.target.value) void camera.selectDevice(event.target.value)
+                        }}
+                        className="h-11 max-w-[190px] rounded-sm border border-field bg-surface px-2 text-sm text-ink focus:border-ink/50 focus:outline-none"
+                      >
+                        {camera.devices.map((device, index) => (
+                          <option key={device.deviceId} value={device.deviceId}>
+                            {device.label || `Kamera ${index + 1}`}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
+                  {isHost ? (
+                    <Button variant="secondary" size="sm" onClick={() => setConfirmCancel(true)}>
+                      Batalkan sesi
+                    </Button>
+                  ) : null}
+                </div>
               </div>
 
               <ul className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -560,20 +567,11 @@ export function RoomBooth({
                 <dd className="font-medium text-ink">{session.config.intervalSeconds} detik</dd>
               </div>
             </dl>
-            {isHost ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                className="mt-4"
-                onClick={() => setConfirmCancel(true)}
-              >
-                Batalkan sesi
-              </Button>
-            ) : (
+            {!isHost ? (
               <p className="mt-4 text-[12px] leading-relaxed text-ink-soft">
                 Sesi hanya bisa dibatalkan oleh host. Tetap di halaman ini sampai hasil muncul.
               </p>
-            )}
+            ) : null}
           </Card>
         </aside>
       </div>

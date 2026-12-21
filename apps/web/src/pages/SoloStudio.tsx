@@ -492,12 +492,13 @@ export function SoloStudio() {
       {stage === 'review' ? (
         <>
           <PageHeader
+            compact
             eyebrow="Studio solo"
             title="Cek jepretan dulu sebelum dihias"
-            description="Ulangi satu slot kalau kurang pas, atau unggah foto dari galeri. Setelah lengkap, lanjut ke editor untuk memilih template, filter, teks, dan stiker."
+            description="Ulangi satu slot kalau kurang pas, atau unggah foto dari galeri. Setelah lengkap, lanjut ke editor untuk memilih frame, latar, filter, teks, dan stiker."
           />
 
-          <div className="container-page py-8 sm:py-10">
+          <div className="container-page pt-5 pb-32 sm:pt-7 lg:pt-10 lg:pb-10">
             {notice ? (
               <p
                 role="status"
@@ -591,7 +592,7 @@ export function SoloStudio() {
                 </p>
                 <p className="mt-0.5 text-[13px] text-ink-soft">
                   {allFilled
-                    ? 'Lanjut ke editor untuk memilih template, latar, filter, teks, dan stiker.'
+                    ? 'Lanjut ke editor untuk memilih frame, latar, filter, teks, dan stiker.'
                     : 'Isi semua slot dengan mengambil foto atau mengunggah file supaya layout tetap rapi.'}
                 </p>
               </div>
@@ -605,17 +606,46 @@ export function SoloStudio() {
                 </Button>
               </div>
             </div>
+
+            <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 px-4 pt-3 pb-[calc(0.75rem_+_env(safe-area-inset-bottom))] shadow-[0_-12px_30px_-20px_rgba(0,0,0,0.45)] backdrop-blur-md lg:hidden">
+              <div className="mx-auto flex max-w-2xl flex-col gap-2">
+                <p className="truncate text-[12px] text-ink-soft">
+                  {allFilled
+                    ? `${cells} dari ${cells} jepretan siap dihias`
+                    : `Masih ada ${missingCount} slot kosong`}
+                </p>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    className="min-w-0 shrink-0"
+                    onClick={() => setConfirmNew(true)}
+                  >
+                    Mulai baru
+                  </Button>
+                  <Button
+                    size="lg"
+                    className="min-w-0 flex-1"
+                    onClick={advanceToEditor}
+                    disabled={!allFilled}
+                  >
+                    Lanjut ke editor
+                  </Button>
+                </div>
+              </div>
+            </div>
           </div>
         </>
       ) : (
         <>
           <PageHeader
+            compact
             eyebrow="Studio solo"
             title="Bilik foto di browser, tanpa antre"
             description="Pilih layout, nyalakan kamera, lalu jepret. Semua diproses di perangkatmu: tanpa watermark, tanpa akun, dan fotomu tetap di perangkat ini."
           />
 
-          <div className="container-page py-8 sm:py-10">
+          <div className="container-page pt-5 pb-10 sm:pt-7">
             {notice ? (
               <p
                 role="status"
@@ -639,7 +669,7 @@ export function SoloStudio() {
                   <div
                     className={cn(
                       'relative aspect-video w-full',
-                      camera.status !== 'live' && 'min-h-[360px]',
+                      camera.status !== 'live' && 'min-h-[240px] sm:min-h-[360px]',
                     )}
                   >
                     <video

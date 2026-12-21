@@ -46,12 +46,14 @@ export function PageHeader({
   description,
   children,
   aside,
+  compact = false,
 }: {
   eyebrow?: string
   title: ReactNode
   description?: ReactNode
   children?: ReactNode
   aside?: ReactNode
+  compact?: boolean
 }) {
   return (
     <header className="relative overflow-hidden border-b border-line bg-surface">
@@ -59,10 +61,22 @@ export function PageHeader({
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(var(--bb-dot)_1px,transparent_1px)] [background-size:18px_18px] [mask-image:linear-gradient(to_bottom,black,transparent)]"
       />
-      <div className="container-page relative flex flex-col gap-5 py-9 sm:py-12 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
+      <div
+        className={cn(
+          'container-page relative flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-10',
+          compact ? 'py-6 sm:py-8 lg:py-10' : 'gap-5 py-9 sm:py-12',
+        )}
+      >
         <div className="flex max-w-[64ch] min-w-0 flex-col gap-3">
           {eyebrow ? <Eyebrow>{eyebrow}</Eyebrow> : null}
-          <h1 className="max-w-[24ch] text-balance text-3xl leading-[1.05] tracking-[-0.02em] sm:text-4xl lg:text-[2.75rem]">
+          <h1
+            className={cn(
+              'max-w-[24ch] text-balance leading-[1.05] tracking-[-0.02em]',
+              compact
+                ? 'text-2xl sm:text-3xl lg:text-[2.5rem]'
+                : 'text-3xl sm:text-4xl lg:text-[2.75rem]',
+            )}
+          >
             {title}
           </h1>
           {description ? (

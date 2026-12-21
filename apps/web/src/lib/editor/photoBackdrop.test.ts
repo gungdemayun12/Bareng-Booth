@@ -3,27 +3,20 @@ import { BACKDROP_LIST, BACKDROP_MAP, applyBackdropToImage, getBackdrop } from '
 import { createInitialDoc } from './defaults'
 
 describe('latar pas foto', () => {
-  it('menyediakan preset studio dengan id unik', () => {
+  it('menyediakan preset korden dengan id unik', () => {
     expect(BACKDROP_LIST.length).toBeGreaterThanOrEqual(6)
     const ids = BACKDROP_LIST.map((preset) => preset.id)
     expect(new Set(ids).size).toBe(ids.length)
-    expect(BACKDROP_MAP.merah?.name).toBe('Merah')
-  })
-
-  it('memisahkan warna studio dan korden', () => {
-    const studio = BACKDROP_LIST.filter((preset) => preset.group === 'studio')
-    const korden = BACKDROP_LIST.filter((preset) => preset.group === 'korden')
-    expect(studio.length).toBeGreaterThanOrEqual(6)
-    expect(korden.length).toBeGreaterThanOrEqual(6)
-    expect(korden.map((preset) => preset.name)).toContain('Korden Merah')
-    expect(korden.every((preset) => preset.swatch.length > 0)).toBe(true)
+    expect(BACKDROP_MAP['korden-merah']?.name).toBe('Korden Merah')
+    expect(BACKDROP_LIST.every((preset) => preset.swatch.length > 0)).toBe(true)
   })
 
   it('mengembalikan null untuk id kosong atau tidak dikenal', () => {
     expect(getBackdrop(null)).toBeNull()
     expect(getBackdrop('')).toBeNull()
     expect(getBackdrop('tidak-ada')).toBeNull()
-    expect(getBackdrop('biru')?.id).toBe('biru')
+    expect(getBackdrop('biru')).toBeNull()
+    expect(getBackdrop('korden-merah')?.id).toBe('korden-merah')
   })
 
   it('dokumen awal memakai latar asli', () => {

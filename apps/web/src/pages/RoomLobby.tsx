@@ -83,7 +83,13 @@ interface RestoredResult {
   photos: SessionPhotoDto[]
 }
 
-function LobbyCameraCheck({ className }: { className?: string }) {
+function LobbyCameraCheck({
+  className,
+  stepLabel,
+}: {
+  className?: string
+  stepLabel: string
+}) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const camera = useCamera(videoRef)
   const startCamera = camera.start
@@ -96,7 +102,10 @@ function LobbyCameraCheck({ className }: { className?: string }) {
 
   return (
     <Card className={className}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-coral-deep">
+        {stepLabel}
+      </p>
+      <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold tracking-tight text-ink">Kamera kamu</h2>
           <p className="mt-0.5 text-[13px] text-ink-soft">
@@ -458,6 +467,16 @@ export function RoomLobby() {
     .filter((participant) => !participant.ready)
     .map((participant) => participant.displayName)
 
+  const toggleReady = () => {
+    const next = !selfReady
+    setPendingReady(next)
+    const sent = send('ready.set', { ready: next })
+    if (!sent) {
+      setPendingReady(null)
+      setLocalError('Koneksi room terputus. Coba lagi sebentar.')
+    }
+  }
+
   const requestStart = () => {
     setLocalError(null)
     if (!isHost) return
@@ -477,6 +496,7 @@ export function RoomLobby() {
   return (
     <>
       <PageHeader
+        compact
         eyebrow={`Room ${code}`}
         title={snapshot?.room.name ?? 'Bilik foto berdua'}
         description={
@@ -497,7 +517,7 @@ export function RoomLobby() {
         }
       />
 
-      <div className="container-page py-6 sm:py-10">
+      <div className="container-page pt-5 pb-32 sm:pt-7 lg:pt-9 lg:pb-10">
         {sessionNotice ? (
           <div
             role="status"
@@ -551,8 +571,11 @@ export function RoomLobby() {
 
         <div className="mt-6 flex flex-col gap-6 lg:grid lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
           <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
-            <Card className={`${isHost ? 'order-4' : 'order-3'} lg:order-3`}>
-              <div className="flex items-center justify-between gap-4">
+            <Card className={`${isHost ? 'order-5' : 'order-3'} lg:order-3`}>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-coral-deep">
+                {isHost ? 'Langkah 5' : 'Langkah 3'} · Peserta
+              </p>
+              <div className="mt-1 flex items-center justify-between gap-4">
                 <h2 className="text-lg font-semibold tracking-tight text-ink">Peserta</h2>
                 <span className="text-[12px] text-ink-soft">
                   {onlineCount} dari {snapshot?.room.maxParticipants ?? 2} kursi terisi
@@ -643,10 +666,16 @@ export function RoomLobby() {
               ) : null}
             </Card>
 
-            <LobbyCameraCheck className={isHost ? 'order-2' : 'order-1'} lg:order-2 />
+            <LobbyCameraCheck
+              className={isHost ? 'order-3' : 'order-1'}
+              stepLabel={`${isHost ? 'Langkah 3' : 'Langkah 1'} · Cek kamera`}
+            />
 
-            <Card className={`${isHost ? 'order-3' : 'order-2'} lg:order-1`}>
-              <div className="flex flex-wrap items-start justify-between gap-3">
+            <Card className={`${isHost ? 'order-4' : 'order-2'} lg:order-1`}>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-coral-deep">
+                {isHost ? 'Langkah 4' : 'Langkah 2'} · Siap dan mulai
+              </p>
+              <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-semibold tracking-tight text-ink">Sesi foto</h2>
                   <p className="mt-1 text-[13px] text-ink-soft">
@@ -675,15 +704,7 @@ export function RoomLobby() {
                 <Button
                   variant={selfReady ? 'secondary' : 'primary'}
                   size="lg"
-                  onClick={() => {
-                    const next = !selfReady
-                    setPendingReady(next)
-                    const sent = send('ready.set', { ready: next })
-                    if (!sent) {
-                      setPendingReady(null)
-                      setLocalError('Koneksi room terputus. Coba lagi sebentar.')
-                    }
-                  }}
+                  onClick={toggleReady}
                   disabled={!self?.online}
                 >
                   {selfReady ? 'Batalkan siap' : 'Saya siap'}
@@ -752,6 +773,39 @@ export function RoomLobby() {
                         config.filterId}
                     </dd>
                   </div>
+                  <div>
+                    <dt className="text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+                      Frame
+                    </dt>
+                    <dd className="mt-1 font-semibold text-ink">
+                      {getTemplate(config.templateId)?.name ?? 'Tanpa frame'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+                      Latar
+                    </dt>
+                    <dd className="mt-1 break-words font-semibold text-ink">
+                      {BACKGROUND_MAP[config.backgroundId]?.name ?? config.backgroundId}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+                      Bingkai
+                    </dt>
+                    <dd className="mt-1 font-semibold text-ink">
+                      {BORDERS.find((border) => border.id === config.borderId)?.name ??
+                        'Tanpa bingkai'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+                      Cermin
+                    </dt>
+                    <dd className="mt-1 font-semibold text-ink">
+                      {config.mirror ? 'Aktif' : 'Mati'}
+                    </dd>
+                  </div>
                 </dl>
               ) : (
                 <p className="mt-4 text-[13px] text-ink-soft" role="status">
@@ -763,7 +817,20 @@ export function RoomLobby() {
 
           <aside className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
             <Card className={`${isHost ? 'order-1' : 'order-4'} lg:order-1`}>
-              <p className="text-[13px] font-semibold text-ink">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-coral-deep">
+                  {isHost ? 'Langkah 1 · Bagikan undangan' : 'Info room'}
+                </p>
+                <button
+                  type="button"
+                  onClick={leaveRoom}
+                  className="-mr-2 inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2 text-[12px] font-semibold text-ink-soft transition-colors hover:bg-paper hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                >
+                  <LogOut size={14} strokeWidth={1.5} aria-hidden="true" />
+                  Keluar
+                </button>
+              </div>
+              <p className="mt-1 text-[13px] font-semibold text-ink">
                 {isHost ? 'Bagikan kode room' : 'Kode room'}
               </p>
               <div className="mt-3 rounded-md border border-dashed border-ink/20 bg-paper-deep/35 p-4">
@@ -805,16 +872,13 @@ export function RoomLobby() {
               {copyError ? (
                 <p className="mt-2 break-all text-[12px] text-ink-soft">{copyError}</p>
               ) : null}
-              <div className="mt-3">
-                <Button variant="ghost" size="sm" onClick={leaveRoom}>
-                  <LogOut size={15} strokeWidth={1.5} aria-hidden="true" />
-                  Keluar dari room
-                </Button>
-              </div>
             </Card>
 
-            <Card className="order-5 lg:order-2">
-              <div className="flex items-center justify-between gap-3">
+            <Card className={`${isHost ? 'order-2' : 'order-5'} lg:order-2`}>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-coral-deep">
+                {isHost ? 'Langkah 2 · Atur foto' : 'Pengaturan dari host'}
+              </p>
+              <div className="mt-1 flex items-center justify-between gap-3">
                 <h2 className="text-[15px] font-semibold text-ink">Pengaturan room</h2>
                 <span className="text-[11px] font-medium text-ink-soft">
                   {isHost ? 'khusus host' : 'hanya bisa diubah host'}
@@ -822,64 +886,81 @@ export function RoomLobby() {
               </div>
 
               {config ? (
-                <div className="mt-4 flex flex-col gap-4">
+                <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-4">
+                  <div className="col-span-2">
+                    <SelectField
+                      label="Layout"
+                      value={config.layoutId}
+                      disabled={dimmed}
+                      options={LAYOUTS.map((layout) => ({
+                        value: layout.id,
+                        label: `${layout.name} · ${layout.cells} foto`,
+                      }))}
+                      onChange={(value) => {
+                        if (!isLayoutId(value)) return
+                        const currentTemplate = getTemplate(config.templateId)
+                        const keepTemplate =
+                          currentTemplate !== null &&
+                          isTemplateCompatible(currentTemplate, value) &&
+                          compatibleTemplates.some(
+                            (template) =>
+                              template.id === currentTemplate.id &&
+                              isTemplateCompatible(template, value),
+                          )
+                        updateConfig({
+                          layoutId: value,
+                          shotsCount: getLayoutById(value).cells,
+                          ...(keepTemplate ? {} : { templateId: null }),
+                        })
+                      }}
+                    />
+                  </div>
+                  <div className="col-span-2">
+                    <SelectField
+                      label="Komposisi"
+                      value={config.compositionMode}
+                      disabled={dimmed}
+                      hint={
+                        config.compositionMode === 'split'
+                          ? 'Setiap sel dibagi dua panel: kamu di satu sisi, pasanganmu di sisi lain.'
+                          : 'Tiap orang mendapat strip sendiri, ditambah satu file gabungan grid.'
+                      }
+                      options={COMPOSITION_MODES.map((mode) => ({
+                        value: mode,
+                        label: COMPOSITION_LABEL[mode],
+                      }))}
+                      onChange={(value) => {
+                        if (!isCompositionMode(value)) return
+                        updateConfig({ compositionMode: value })
+                      }}
+                    />
+                  </div>
                   <SelectField
-                    label="Layout"
-                    value={config.layoutId}
-                    disabled={dimmed}
-                    options={LAYOUTS.map((layout) => ({
-                      value: layout.id,
-                      label: `${layout.name} · ${layout.cells} foto`,
-                    }))}
-                    onChange={(value) => {
-                      if (!isLayoutId(value)) return
-                      const currentTemplate = getTemplate(config.templateId)
-                      const keepTemplate =
-                        currentTemplate !== null &&
-                        isTemplateCompatible(currentTemplate, value) &&
-                        compatibleTemplates.some(
-                          (template) =>
-                            template.id === currentTemplate.id &&
-                            isTemplateCompatible(template, value),
-                        )
-                      updateConfig({
-                        layoutId: value,
-                        shotsCount: getLayoutById(value).cells,
-                        ...(keepTemplate ? {} : { templateId: null }),
-                      })
-                    }}
-                  />
-                  <SelectField
-                    label="Komposisi"
-                    value={config.compositionMode}
-                    disabled={dimmed}
-                    hint={
-                      config.compositionMode === 'split'
-                        ? 'Setiap sel dibagi dua panel: kamu di satu sisi, pasanganmu di sisi lain.'
-                        : 'Tiap orang mendapat strip sendiri, ditambah satu file gabungan grid.'
-                    }
-                    options={COMPOSITION_MODES.map((mode) => ({
-                      value: mode,
-                      label: COMPOSITION_LABEL[mode],
-                    }))}
-                    onChange={(value) => {
-                      if (!isCompositionMode(value)) return
-                      updateConfig({ compositionMode: value })
-                    }}
-                  />
-                  <SelectField
-                    label="Template"
+                    label="Frame"
                     value={config.templateId ?? ''}
                     disabled={dimmed}
-                    hint="Template hanya muncul bila cocok dengan layout yang dipilih."
+                    hint="Hanya frame yang cocok dengan layout."
                     options={[
-                      { value: '', label: 'Tanpa template' },
+                      { value: '', label: 'Tanpa frame' },
                       ...compatibleTemplates.map((template) => ({
                         value: template.id,
                         label: template.name,
                       })),
                     ]}
                     onChange={(value) => updateConfig({ templateId: value || null })}
+                  />
+                  <SelectField
+                    label="Bingkai"
+                    value={config.borderId ?? ''}
+                    disabled={dimmed}
+                    options={[
+                      { value: '', label: 'Tanpa bingkai' },
+                      ...BORDERS.map((border) => ({
+                        value: border.id,
+                        label: border.name,
+                      })),
+                    ]}
+                    onChange={(value) => updateConfig({ borderId: value || null })}
                   />
                   <SelectField
                     label="Latar"
@@ -897,41 +978,6 @@ export function RoomLobby() {
                     onChange={(value) => updateConfig({ backgroundId: value })}
                   />
                   <SelectField
-                    label="Bingkai"
-                    value={config.borderId ?? ''}
-                    disabled={dimmed}
-                    options={[
-                      { value: '', label: 'Tanpa bingkai' },
-                      ...BORDERS.map((border) => ({
-                        value: border.id,
-                        label: border.name,
-                      })),
-                    ]}
-                    onChange={(value) => updateConfig({ borderId: value || null })}
-                  />
-                  <div className="grid grid-cols-2 gap-3">
-                    <SelectField
-                      label="Hitung mundur"
-                      value={String(config.countdownSeconds)}
-                      disabled={dimmed}
-                      options={Array.from({ length: LIMITS.COUNTDOWN_MAX }, (_, index) => ({
-                        value: String(index + 1),
-                        label: `${index + 1} detik`,
-                      }))}
-                      onChange={(value) => updateConfig({ countdownSeconds: Number(value) })}
-                    />
-                    <SelectField
-                      label="Jeda"
-                      value={String(config.intervalSeconds)}
-                      disabled={dimmed}
-                      options={Array.from({ length: LIMITS.INTERVAL_MAX }, (_, index) => ({
-                        value: String(index + 1),
-                        label: `${index + 1} detik`,
-                      }))}
-                      onChange={(value) => updateConfig({ intervalSeconds: Number(value) })}
-                    />
-                  </div>
-                  <SelectField
                     label="Filter"
                     value={config.filterId}
                     disabled={dimmed}
@@ -943,7 +989,27 @@ export function RoomLobby() {
                       updateConfig({ filterId: value as RoomConfigUpdate['filterId'] })
                     }
                   />
-                  <label className="flex min-h-11 items-center gap-2.5 text-[13px] text-ink">
+                  <SelectField
+                    label="Hitung mundur"
+                    value={String(config.countdownSeconds)}
+                    disabled={dimmed}
+                    options={Array.from({ length: LIMITS.COUNTDOWN_MAX }, (_, index) => ({
+                      value: String(index + 1),
+                      label: `${index + 1} detik`,
+                    }))}
+                    onChange={(value) => updateConfig({ countdownSeconds: Number(value) })}
+                  />
+                  <SelectField
+                    label="Jeda"
+                    value={String(config.intervalSeconds)}
+                    disabled={dimmed}
+                    options={Array.from({ length: LIMITS.INTERVAL_MAX }, (_, index) => ({
+                      value: String(index + 1),
+                      label: `${index + 1} detik`,
+                    }))}
+                    onChange={(value) => updateConfig({ intervalSeconds: Number(value) })}
+                  />
+                  <label className="col-span-2 flex min-h-11 items-center gap-2.5 text-[13px] text-ink">
                     <input
                       type="checkbox"
                       checked={config.mirror}
@@ -958,7 +1024,7 @@ export function RoomLobby() {
                       </span>
                     </span>
                   </label>
-                  <p className="text-[12px] leading-relaxed text-ink-soft">
+                  <p className="col-span-2 text-[12px] leading-relaxed text-ink-soft">
                     {isHost
                       ? 'Perubahan langsung tersiar ke peserta lain.'
                       : 'Perubahan dari host langsung terlihat di halaman ini.'}
@@ -997,6 +1063,46 @@ export function RoomLobby() {
             ) : null}
           </aside>
         </div>
+
+        {config ? (
+          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 px-4 pt-3 pb-[calc(0.75rem_+_env(safe-area-inset-bottom))] shadow-[0_-12px_30px_-20px_rgba(0,0,0,0.45)] backdrop-blur-md lg:hidden">
+            <div className="mx-auto flex max-w-2xl flex-col gap-2">
+              <div className="flex items-center justify-between gap-3 text-[12px] text-ink-soft">
+                <span className="truncate font-medium text-ink">
+                  {onlineCount < 2
+                    ? 'Tunggu pasangan bergabung'
+                    : allReady
+                      ? 'Semua peserta siap'
+                      : selfReady
+                        ? 'Kamu sudah siap'
+                        : 'Tandai siap setelah kamera menyala'}
+                </span>
+                <span className="shrink-0">{onlineCount} online</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant={selfReady ? 'secondary' : 'primary'}
+                  size="lg"
+                  className="min-w-0 flex-1"
+                  onClick={toggleReady}
+                  disabled={!self?.online}
+                >
+                  {selfReady ? 'Batalkan siap' : 'Saya siap'}
+                </Button>
+                {isHost ? (
+                  <Button
+                    size="lg"
+                    className="min-w-0 flex-1"
+                    onClick={requestStart}
+                    disabled={onlineCount < 2 || starting}
+                  >
+                    {starting ? 'Memulai...' : 'Mulai sesi'}
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        ) : null}
 
         <ConfirmDialog
           open={confirmForce}

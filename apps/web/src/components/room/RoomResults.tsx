@@ -471,12 +471,13 @@ export function RoomResults({
   return (
     <>
       <PageHeader
+        compact
         eyebrow={`Room ${code} · Sesi selesai`}
         title="Hasil foto kalian sudah jadi"
-        description="Semua foto sudah terkumpul di layar ini. Hias dengan template, filter, teks, dan stiker, atau unduh file mentahnya tanpa watermark."
+        description="Semua foto sudah terkumpul di layar ini. Hias dengan frame, latar, filter, teks, dan stiker, atau unduh file mentahnya tanpa watermark."
       />
 
-      <div className="container-page py-6 sm:py-10">
+      <div className="container-page pt-5 pb-10 sm:pt-7">
         {actionError ? (
           <p
             role="alert"
@@ -492,14 +493,14 @@ export function RoomResults({
           </p>
         ) : null}
 
-        <div className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr] lg:gap-6 lg:items-start">
-          <div className="flex min-w-0 flex-col gap-4">
-            <div className="flex min-h-[220px] items-center justify-center rounded-lg border border-line bg-paper-deep/50 p-4 shadow-sticker sm:min-h-[280px] sm:p-6">
+        <div className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr] lg:items-start lg:gap-6">
+          <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
+            <div className="order-1 flex min-h-[170px] items-center justify-center rounded-lg border border-line bg-paper-deep/50 p-3 shadow-sticker sm:min-h-[280px] sm:p-6">
               {previewState === 'ready' && previewUrl ? (
                 <img
                   src={previewUrl}
                   alt={`Pratinjau hasil foto ${namesLabel} dengan layout ${layout.name}`}
-                  className="max-h-[34vh] w-auto max-w-full rounded-sm shadow-sticker sm:max-h-[60vh] lg:max-h-[68vh]"
+                  className="max-h-[30vh] w-auto max-w-full rounded-sm shadow-sticker sm:max-h-[60vh] lg:max-h-[68vh]"
                 />
               ) : previewState === 'error' ? (
                 <div className="flex max-w-sm flex-col items-center gap-2 text-center" role="alert">
@@ -521,14 +522,14 @@ export function RoomResults({
                   <p className="text-[13px] leading-relaxed text-ink-soft">
                     {loadState === 'loading'
                       ? 'Mengunduh foto sesi dan menggabungkan panel.'
-                      : 'Menerapkan template dan filter dari room.'}
+                      : 'Menerapkan frame dan filter dari room.'}
                   </p>
                 </div>
               )}
             </div>
 
             {isIndividual && keys.length > 0 ? (
-              <Card>
+              <Card className="order-2">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="text-[15px] font-semibold text-ink">Tampilkan milik</h2>
@@ -568,12 +569,17 @@ export function RoomResults({
             ) : null}
           </div>
 
-          <aside className="flex min-w-0 flex-col gap-5">
-            <Card>
-              <h2 className="text-lg font-semibold tracking-tight text-ink">Lanjutkan</h2>
+          <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-5">
+            <Card className="order-3 lg:order-1">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-coral-deep">
+                Langkah 2 · Setelah foto
+              </p>
+              <h2 className="mt-1 text-lg font-semibold tracking-tight text-ink">
+                Hias atau unduh hasil
+              </h2>
               <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">
                 {isIndividual
-                  ? 'Strip yang dipilih di kiri dipakai di editor. Setiap orang bisa memilih namanya sendiri.'
+                  ? 'Strip yang dipilih di atas dipakai di editor. Setiap orang bisa memilih namanya sendiri.'
                   : 'Editor memakai gabungan panel kiri dan kanan di tiap sel, sama seperti pratinjau.'}
               </p>
               <div className="mt-4 flex flex-col gap-2">
@@ -616,7 +622,7 @@ export function RoomResults({
               ) : null}
             </Card>
 
-            <Card>
+            <Card className="order-4 lg:order-2">
               <h2 className="text-[15px] font-semibold text-ink">Foto sesi ini</h2>
               <ul className="mt-3 flex flex-col gap-2">
                 {keys.length === 0 ? (
@@ -663,7 +669,7 @@ export function RoomResults({
               ) : null}
             </Card>
 
-            <Card>
+            <Card className="order-5 lg:order-3">
               <h2 className="text-[15px] font-semibold text-ink">Sesi berikutnya</h2>
               {isHost ? (
                 <>
@@ -689,11 +695,11 @@ export function RoomResults({
               )}
             </Card>
 
-            <div className="rounded-md border border-dashed border-line bg-paper/70 px-4 py-3 text-[12px] leading-relaxed text-ink-soft">
+            <div className="order-6 rounded-md border border-dashed border-line bg-paper/70 px-4 py-3 text-[12px] leading-relaxed text-ink-soft">
               File mentah disimpan sementara untuk sesi ini dan dihapus otomatis setelah 7 hari.
               Unduhan dari halaman ini tersimpan di perangkatmu.
             </div>
-          </aside>
+          </div>
         </div>
 
         <ConfirmDialog

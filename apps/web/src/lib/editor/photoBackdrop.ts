@@ -1,11 +1,8 @@
 import type { ImageSegmenter } from '@mediapipe/tasks-vision'
 
-export type BackdropGroup = 'studio' | 'korden'
-
 export interface BackdropPreset {
   id: string
   name: string
-  group: BackdropGroup
   /** Gradien CSS untuk pratinjau di panel editor. */
   swatch: string
   draw: (ctx: CanvasRenderingContext2D, width: number, height: number) => void
@@ -16,60 +13,6 @@ export type BackdropState = 'idle' | 'loading' | 'ready' | 'partial' | 'error'
 export interface BackdropResult {
   image: HTMLCanvasElement | HTMLImageElement
   personDetected: boolean
-}
-
-interface StudioTint {
-  top: string
-  middle: string
-  bottom: string
-  glow: string
-  vignette: number
-  swatch: string
-}
-
-function studioPreset(id: string, name: string, tint: StudioTint): BackdropPreset {
-  return {
-    id,
-    name,
-    group: 'studio',
-    swatch: tint.swatch,
-    draw(ctx, width, height) {
-      const base = ctx.createLinearGradient(0, 0, 0, height)
-      base.addColorStop(0, tint.top)
-      base.addColorStop(0.55, tint.middle)
-      base.addColorStop(1, tint.bottom)
-      ctx.fillStyle = base
-      ctx.fillRect(0, 0, width, height)
-
-      const minDim = Math.min(width, height)
-      const maxDim = Math.max(width, height)
-      const glow = ctx.createRadialGradient(
-        width * 0.5,
-        height * 0.34,
-        minDim * 0.05,
-        width * 0.5,
-        height * 0.34,
-        maxDim * 0.62,
-      )
-      glow.addColorStop(0, tint.glow)
-      glow.addColorStop(1, 'rgba(255, 255, 255, 0)')
-      ctx.fillStyle = glow
-      ctx.fillRect(0, 0, width, height)
-
-      const vignette = ctx.createRadialGradient(
-        width * 0.5,
-        height * 0.46,
-        minDim * 0.32,
-        width * 0.5,
-        height * 0.46,
-        maxDim * 0.78,
-      )
-      vignette.addColorStop(0, 'rgba(0, 0, 0, 0)')
-      vignette.addColorStop(1, `rgba(0, 0, 0, ${tint.vignette})`)
-      ctx.fillStyle = vignette
-      ctx.fillRect(0, 0, width, height)
-    },
-  }
 }
 
 interface CurtainTint {
@@ -198,7 +141,6 @@ function curtainPreset(id: string, name: string, tint: CurtainTint): BackdropPre
   return {
     id,
     name,
-    group: 'korden',
     swatch: curtainSwatch(tint),
     draw(ctx, width, height) {
       drawCurtain(ctx, width, height, tint)
@@ -207,54 +149,6 @@ function curtainPreset(id: string, name: string, tint: CurtainTint): BackdropPre
 }
 
 export const BACKDROP_LIST: BackdropPreset[] = [
-  studioPreset('merah', 'Merah', {
-    top: '#ea5062',
-    middle: '#cc2b40',
-    bottom: '#a01a2f',
-    glow: 'rgba(255, 196, 186, 0.34)',
-    vignette: 0.28,
-    swatch: 'radial-gradient(circle at 50% 32%, #ea5062, #cc2b40 58%, #a01a2f)',
-  }),
-  studioPreset('biru', 'Biru', {
-    top: '#5596ee',
-    middle: '#2a63c4',
-    bottom: '#1b4288',
-    glow: 'rgba(196, 224, 255, 0.34)',
-    vignette: 0.3,
-    swatch: 'radial-gradient(circle at 50% 32%, #5596ee, #2a63c4 58%, #1b4288)',
-  }),
-  studioPreset('putih', 'Putih', {
-    top: '#ffffff',
-    middle: '#f1f2f5',
-    bottom: '#d6dae2',
-    glow: 'rgba(255, 255, 255, 0.55)',
-    vignette: 0.16,
-    swatch: 'radial-gradient(circle at 50% 32%, #ffffff, #f1f2f5 58%, #d6dae2)',
-  }),
-  studioPreset('abu', 'Abu studio', {
-    top: '#adb1bb',
-    middle: '#828793',
-    bottom: '#5b606c',
-    glow: 'rgba(238, 241, 248, 0.32)',
-    vignette: 0.28,
-    swatch: 'radial-gradient(circle at 50% 32%, #adb1bb, #828793 58%, #5b606c)',
-  }),
-  studioPreset('krem', 'Krem', {
-    top: '#f8eedd',
-    middle: '#e6d2b2',
-    bottom: '#c7ac82',
-    glow: 'rgba(255, 249, 235, 0.45)',
-    vignette: 0.22,
-    swatch: 'radial-gradient(circle at 50% 32%, #f8eedd, #e6d2b2 58%, #c7ac82)',
-  }),
-  studioPreset('hijau', 'Hijau', {
-    top: '#58b899',
-    middle: '#2f8069',
-    bottom: '#1d594a',
-    glow: 'rgba(208, 255, 236, 0.3)',
-    vignette: 0.3,
-    swatch: 'radial-gradient(circle at 50% 32%, #58b899, #2f8069 58%, #1d594a)',
-  }),
   curtainPreset('korden-merah', 'Korden Merah', {
     sheen: '#ffb3b8',
     light: '#e85264',

@@ -18,7 +18,8 @@ export function readStoredTheme(): Theme | null {
 }
 
 export function systemTheme(): Theme {
-  return 'dark'
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'light'
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
 export function currentTheme(): Theme {
@@ -34,7 +35,7 @@ export function applyTheme(theme: Theme): void {
   root.dataset.theme = theme
   root.style.colorScheme = theme
   const meta = document.querySelector('meta[name="theme-color"]')
-  if (meta) meta.setAttribute('content', theme === 'dark' ? '#09090b' : '#fff8f0')
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#131019' : '#fff8f0')
 }
 
 export function storeTheme(theme: Theme): void {

@@ -23,14 +23,7 @@ import {
 import { getLayoutById, isLayoutId } from '@barengbooth/shared'
 import { ExportDialog } from './ExportDialog'
 import { EditorPanel } from './EditorPanel'
-import { VideoPanel } from './VideoPanel'
-import {
-  EDITOR_STEPS,
-  GUIDED_STEPS,
-  type EditorActions,
-  type EditorTab,
-  type GuidedStep,
-} from '@/lib/editor/editorSteps'
+import { EDITOR_STEPS, type EditorActions, type EditorTab } from '@/lib/editor/editorSteps'
 import { StickerThumb } from './StickerThumb'
 import { getSticker, getTemplate, isTemplateCompatible } from '@/lib/editor/catalog'
 import { loadRecentTemplates, pushRecentTemplate } from '@/lib/editor/recent'
@@ -69,18 +62,7 @@ export interface EditorProps {
   headerTitle?: string
   backLabel?: string
   onBack?: () => void
-  /** Alur terpandu 5 langkah (Frame, Filter, Stiker, Video, Unduh) untuk studio solo. */
-  guided?: boolean
 }
-
-type FlowStep = EditorTab | GuidedStep
-
-const EXTRA_TOOLS: Array<{ id: EditorTab; label: string }> = [
-  { id: 'potongan', label: 'Potongan' },
-  { id: 'latar', label: 'Latar' },
-  { id: 'teks', label: 'Teks' },
-  { id: 'bingkai', label: 'Bingkai' },
-]
 
 interface DragState {
   before: EditorDoc
@@ -175,11 +157,10 @@ export function Editor({
   headerTitle = 'Hias hasil photobooth',
   backLabel = 'Kembali',
   onBack,
-  guided = false,
 }: EditorProps) {
   const [doc, setDoc] = useState<EditorDoc>(initialDoc)
   const [selection, setSelection] = useState<EditorSelection | null>(null)
-  const [step, setStep] = useState<FlowStep>('frame')
+  const [step, setStep] = useState<EditorTab>('frame')
   const [cropIndex, setCropIndex] = useState(0)
   const [exportOpen, setExportOpen] = useState(false)
   const [history, setHistory] = useState({ canUndo: false, canRedo: false })
@@ -1170,37 +1151,24 @@ export function Editor({
     zoomTo(ZOOM_MIN)
   }
 
-  const flowItems: Array<{ id: FlowStep; label: string; stepNo: number }> = guided
-    ? GUIDED_STEPS.map((item, index) => ({ id: item.id, label: item.label, stepNo: index + 1 }))
-    : EDITOR_STEPS.map((item, index) => ({ id: item.id, label: item.label, stepNo: index + 1 }))
-  const flowIndex = flowItems.findIndex((item) => item.id === step)
-  const isExtraStep = guided && flowIndex === -1
-  const isLastStep = flowIndex === flowItems.length - 1
-  const nextLabel = isExtraStep
-    ? 'Kembali ke alur'
-    : isLastStep
-      ? guided
-        ? 'Buka opsi unduh'
-        : 'Lanjut ke ekspor'
-      : `Lanjut ke ${flowItems[flowIndex + 1]?.label ?? 'berikutnya'}`
+  const stepIndex = Math.max(
+    0,
+    EDITOR_STEPS.findIndex((item) => item.id === step),
+  )
+  const isLastStep = stepIndex === EDITOR_STEPS.length - 1
+  const nextLabel = isLastStep
+    ? 'Lanjut ke ekspor'
+    : `Lanjut ke ${EDITOR_STEPS[stepIndex + 1]?.label ?? 'berikutnya'}`
   const goPrev = (): void => {
-    if (isExtraStep) {
-      setStep('frame')
-      return
-    }
-    const prev = flowItems[flowIndex - 1]
+    const prev = EDITOR_STEPS[stepIndex - 1]
     if (prev) setStep(prev.id)
   }
   const handleNext = (): void => {
-    if (isExtraStep) {
-      setStep('frame')
-      return
-    }
     if (isLastStep) {
       setExportOpen(true)
       return
     }
-    const next = flowItems[flowIndex + 1]
+    const next = EDITOR_STEPS[stepIndex + 1]
     if (next) setStep(next.id)
   }
 
@@ -1219,7 +1187,6 @@ export function Editor({
     <section
       className="editor-workspace min-h-[calc(100vh-4rem)] py-5 sm:py-7 lg:flex lg:h-[calc(100vh-4rem)] lg:flex-col lg:overflow-hidden lg:py-5"
       aria-labelledby="editor-heading"
-      data-editor-skin={guided ? 'pop' : undefined}
     >
       <div className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col px-4 sm:px-6 lg:min-h-0">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1274,7 +1241,7 @@ export function Editor({
             <button
               type="button"
               onClick={() => setExportOpen(true)}
-              className="inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md bg-ed-accent px-4 text-[13px] font-semibold text-ed-on-accent transition-[filter] hover:brightness-105"
+              className="inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md bg-[#ff6b5e] px-4 text-[13px] font-semibold text-ed-on-accent transition-colors hover:bg-[#ff7d72]"
             >
               <Download size={18} strokeWidth={1.5} aria-hidden="true" />
               Ekspor
@@ -1283,8 +1250,8 @@ export function Editor({
         </div>
 
         <nav aria-label="Langkah editor" className="mt-5">
-          <ol className="flex flex-wrap gap-1.5">
-            {flowItems.map((item) => {
+          <ol className="flex gap-1.5 overflow-x-auto pb-1.5">
+            {EDITOR_STEPS.map((item, index) => {
               const active = step === item.id
               return (
                 <li key={item.id} className="shrink-0">
@@ -1294,17 +1261,17 @@ export function Editor({
                     onClick={() => setStep(item.id)}
                     className={`inline-flex h-11 cursor-pointer items-center gap-2 rounded-pill border px-3 text-[13px] font-semibold transition-colors ${
                       active
-                        ? 'border-ed-accent-line bg-ed-accent text-ed-on-accent'
+                        ? 'border-ed-accent-line bg-[#ff6b5e] text-ed-on-accent'
                         : 'border-ed-line-strong bg-ed-fill text-ed-muted-2 hover:border-ed-text hover:bg-ed-hover hover:text-ed-text'
                     }`}
                   >
                     <span
                       aria-hidden="true"
                       className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums ${
-                        active ? 'bg-ed-on-accent text-ed-accent' : 'bg-ed-hover text-ed-text'
+                        active ? 'bg-[#1f1b2d] text-[#fff8f0]' : 'bg-ed-hover text-ed-text'
                       }`}
                     >
-                      {item.stepNo}
+                      {index + 1}
                     </span>
                     {item.label}
                   </button>
@@ -1312,29 +1279,6 @@ export function Editor({
               )
             })}
           </ol>
-          {guided ? (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-[12px] font-semibold text-ed-muted">Alat lainnya</span>
-              {EXTRA_TOOLS.map((tool) => {
-                const active = step === tool.id
-                return (
-                  <button
-                    key={tool.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setStep(tool.id)}
-                    className={`inline-flex h-11 cursor-pointer items-center rounded-pill border px-3.5 text-[12px] font-semibold transition-colors ${
-                      active
-                        ? 'border-ed-accent-line bg-ed-accent text-ed-on-accent'
-                        : 'border-ed-line-strong bg-ed-fill text-ed-muted-2 hover:border-ed-text hover:bg-ed-hover hover:text-ed-text'
-                    }`}
-                  >
-                    {tool.label}
-                  </button>
-                )
-              })}
-            </div>
-          ) : null}
         </nav>
 
         <div className="mt-5 grid gap-5 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_390px] xl:grid-cols-[minmax(0,1fr)_430px]">
@@ -1602,83 +1546,26 @@ export function Editor({
           </div>
 
           <aside className="min-w-0 lg:min-h-0">
-            {step === 'video' ? (
-              <VideoPanel
-                doc={doc}
-                photos={photos}
-                onPrev={() => setStep('stiker')}
-                onNext={() => setStep('unduh')}
-              />
-            ) : step === 'unduh' ? (
-              <div className="relative flex flex-col rounded-lg border border-ed-line bg-ed-panel shadow-[0_18px_40px_-20px_rgba(0,0,0,0.7)] lg:h-full lg:overflow-hidden">
-                <div className="min-h-0 flex-1 p-4 sm:p-5 lg:overflow-y-auto">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ed-highlight">
-                    Langkah 5 dari 5
-                  </p>
-                  <h2 className="mt-1.5 font-display text-2xl font-semibold leading-tight text-ed-text">
-                    Unduh hasil
-                  </h2>
-                  <p className="mt-1 text-[13px] leading-relaxed text-ed-muted">
-                    Simpan strip lengkap, versi polos, atau file pendukung. Semua dibuat langsung di
-                    browser ini tanpa watermark.
-                  </p>
-                  <div className="mt-4 rounded-md border border-ed-line bg-ed-fill p-3.5 text-[13px] leading-relaxed text-ed-muted-2">
-                    <p className="font-semibold text-ed-text">Yang bisa diunduh</p>
-                    <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-4">
-                      <li>PNG atau JPG resolusi penuh, skala 1x sampai 2x.</li>
-                      <li>Strip lengkap dengan frame, stiker, dan teks.</li>
-                      <li>Versi polos tanpa hiasan untuk arsip pribadi.</li>
-                    </ul>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setExportOpen(true)}
-                    className="mt-4 inline-flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-ed-accent px-4 text-sm font-semibold text-ed-on-accent transition-[filter] hover:brightness-105"
-                  >
-                    <Download size={18} strokeWidth={1.5} aria-hidden="true" />
-                    Buka opsi unduh
-                  </button>
-                  <p className="mt-2 text-xs leading-relaxed text-ed-muted">
-                    Dialog unduhan juga terbuka lewat tombol Ekspor di kanan atas.
-                  </p>
-                  {step === 'unduh' ? (
-                    <button
-                      type="button"
-                      onClick={() => setStep('video')}
-                      className="mt-4 inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-md px-2 text-[13px] font-semibold text-ed-muted-2 transition-colors hover:bg-ed-hover hover:text-ed-text"
-                    >
-                      <ArrowLeft size={16} strokeWidth={1.5} aria-hidden="true" />
-                      Kembali ke video
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            ) : (
-              <EditorPanel
-                layoutId={activeLayoutId}
-                doc={doc}
-                step={step}
-                guided={guided}
-                extraTool={isExtraStep}
-                selection={selection}
-                photos={photos}
-                cropIndex={Math.min(cropIndex, Math.max(0, photos.length - 1))}
-                onCropIndexChange={setCropIndex}
-                onSelect={setSelection}
-                recentTemplates={recentTemplates}
-                backdropState={backdropState}
-                actions={actions}
-                onPrev={goPrev}
-                onNext={handleNext}
-                nextLabel={nextLabel}
-                nextIcon={
-                  isLastStep ? (
-                    <Download size={17} strokeWidth={1.5} aria-hidden="true" />
-                  ) : undefined
-                }
-                isFirst={isExtraStep ? false : flowIndex === 0}
-              />
-            )}
+            <EditorPanel
+              layoutId={activeLayoutId}
+              doc={doc}
+              step={step}
+              selection={selection}
+              photos={photos}
+              cropIndex={Math.min(cropIndex, Math.max(0, photos.length - 1))}
+              onCropIndexChange={setCropIndex}
+              onSelect={setSelection}
+              recentTemplates={recentTemplates}
+              backdropState={backdropState}
+              actions={actions}
+              onPrev={goPrev}
+              onNext={handleNext}
+              nextLabel={nextLabel}
+              nextIcon={
+                isLastStep ? <Download size={17} strokeWidth={1.5} aria-hidden="true" /> : undefined
+              }
+              isFirst={stepIndex === 0}
+            />
           </aside>
         </div>
       </div>

@@ -30,16 +30,11 @@ export function Logo({ className }: { className?: string }) {
   )
 }
 
-export function LogoLockup({ className, light = false }: { className?: string; light?: boolean }) {
+export function LogoLockup({ className }: { className?: string }) {
   return (
     <span className={cn('inline-flex items-center gap-2.5', className)}>
       <Logo />
-      <span
-        className={cn(
-          'font-display text-[1.28rem] font-semibold leading-none tracking-[-0.01em]',
-          light ? 'text-white' : 'text-ink',
-        )}
-      >
+      <span className="font-display text-[1.28rem] font-semibold leading-none tracking-[-0.01em] text-ink">
         BarengBooth
       </span>
     </span>

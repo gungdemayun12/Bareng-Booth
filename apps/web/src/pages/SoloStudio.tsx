@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { LIMITS, LAYOUTS, getLayoutById, type LayoutId } from '@barengbooth/shared'
 import { Button } from '@/components/Button'
+import { Card, PageHeader } from '@/components/Section'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { SelectField } from '@/components/Field'
 import { Editor } from '@/components/editor/Editor'
@@ -33,8 +34,6 @@ import { useCamera } from '@/lib/useCamera'
 import { usePageTitle } from '@/lib/usePageTitle'
 
 type Stage = 'setup' | 'capture' | 'review' | 'editor'
-
-const STAGE_LABELS = ['Atur', 'Jepret', 'Pilih frame'] as const
 
 const delay = (ms: number): Promise<void> =>
   new Promise((resolve) => {
@@ -77,50 +76,16 @@ function LayoutGlyph({ layoutId }: { layoutId: LayoutId }) {
   return (
     <span
       aria-hidden="true"
-      className="grid h-9 w-9 shrink-0 gap-[3px] rounded-md border border-ink/25 bg-ink/5 p-1"
+      className="grid h-10 w-10 shrink-0 gap-[3px] rounded-[4px] border border-ink/15 bg-surface p-1"
       style={{
         gridTemplateColumns: `repeat(${layout.cols}, minmax(0, 1fr))`,
         gridTemplateRows: `repeat(${layout.rows}, minmax(0, 1fr))`,
       }}
     >
       {Array.from({ length: layout.cells }, (_, index) => (
-        <span key={index} className="rounded-[2px] bg-ink/35" />
+        <span key={index} className="rounded-[2px] bg-paper-deep" />
       ))}
     </span>
-  )
-}
-
-function StageRail({ current }: { current: 0 | 1 | 2 }) {
-  return (
-    <ol aria-label="Tahap studio solo" className="flex flex-wrap items-center gap-1.5">
-      {STAGE_LABELS.map((label, index) => {
-        const active = index === current
-        const done = index < current
-        return (
-          <li
-            key={label}
-            aria-current={active ? 'step' : undefined}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-bold ${
-              active
-                ? 'border-coral bg-coral text-on-accent'
-                : done
-                  ? 'border-coral/50 text-coral-deep'
-                  : 'border-line text-ink-soft'
-            }`}
-          >
-            <span
-              aria-hidden="true"
-              className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] tabular-nums ${
-                active ? 'bg-on-accent text-coral' : 'bg-white/10 text-ink'
-              }`}
-            >
-              {done ? <Check size={12} strokeWidth={2.5} /> : index + 1}
-            </span>
-            {label}
-          </li>
-        )
-      })}
-    </ol>
   )
 }
 
@@ -129,7 +94,6 @@ export function SoloStudio() {
 
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const camera = useCamera(videoRef)
-  const cameraStart = camera.start
 
   const [stage, setStage] = useState<Stage>('setup')
   const [searchParams] = useSearchParams()
@@ -176,11 +140,6 @@ export function SoloStudio() {
   const layout = getLayoutById(config.layoutId)
   const cells = layout.cells
   const isCapturing = stage === 'capture'
-
-  // Nyalakan kamera sekali saat studio dibuka supaya pratinjau langsung hidup.
-  useEffect(() => {
-    void cameraStart()
-  }, [cameraStart])
 
   // Muat sesi solo terakhir dari IndexedDB (foto + preferensi).
   useEffect(() => {
@@ -304,7 +263,7 @@ export function SoloStudio() {
         playChime(cfg.sound)
         setNotice(
           singleIndex === null
-            ? 'Semua jepretan siap. Cek dulu, lalu lanjut pilih frame.'
+            ? 'Semua jepretan siap. Cek dulu, lalu lanjut ke editor.'
             : `Jepretan ${singleIndex + 1} sudah diganti.`,
         )
         setStage('review')
@@ -483,13 +442,37 @@ export function SoloStudio() {
     [config.layoutId, config.filterId, presetTemplateId],
   )
 
+  if (stage === 'editor') {
+    return (
+      <>
+        <Editor
+          photos={shots}
+          initialDoc={editorInitialDoc}
+          storageKey="solo"
+          skipRestore={hasPreset}
+          headerEyebrow="Studio solo"
+          headerTitle="Hias hasil photobooth"
+          backLabel="Kembali ke jepretan"
+          onBack={() => setStage('review')}
+        />
+        <ConfirmDialog
+          open={confirmNew}
+          title="Mulai sesi baru?"
+          description="Foto dan hiasan di sesi ini akan dihapus dari perangkat ini."
+          confirmLabel="Ya, mulai baru"
+          onCancel={() => setConfirmNew(false)}
+          onConfirm={performStartNew}
+        />
+      </>
+    )
+  }
+
   const filledCount = shots.filter(Boolean).length
   const allFilled = filledCount === cells && cells > 0
   const missingCount = cells - filledCount
-  const layoutLocked = isCapturing || shots.some(Boolean)
 
   return (
-    <div className="booth-stage min-h-[calc(100vh-4rem)] bg-paper pb-20 text-ink">
+    <>
       <input
         ref={uploadInputRef}
         type="file"
@@ -506,398 +489,331 @@ export function SoloStudio() {
         }}
       />
 
-      {stage === 'editor' ? (
-        <Editor
-          photos={shots}
-          initialDoc={editorInitialDoc}
-          storageKey="solo"
-          skipRestore={hasPreset}
-          headerEyebrow="Studio solo"
-          headerTitle="Editor foto"
-          backLabel="Kembali ke jepretan"
-          onBack={() => setStage('review')}
-          guided
-        />
-      ) : stage === 'review' ? (
-        <div className="container-fun pt-6 sm:pt-8">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="max-w-[40ch]">
-              <p className="text-[11px] font-extrabold uppercase tracking-[0.22em] text-coral-deep">
-                Studio solo
-              </p>
-              <h1 className="mt-2 font-sans text-[2rem] font-extrabold uppercase leading-[0.95] tracking-[-0.02em] text-ink sm:text-[2.6rem]">
-                Cek jepretan
-              </h1>
-              <p className="mt-2 text-[14px] leading-relaxed text-ink-soft">
-                Ulangi satu slot kalau kurang pas, atau unggah dari galeri. Setelah lengkap, lanjut
-                pilih frame.
-              </p>
-            </div>
-            <StageRail current={2} />
-          </div>
+      {stage === 'review' ? (
+        <>
+          <PageHeader
+            eyebrow="Studio solo"
+            title="Cek jepretan dulu sebelum dihias"
+            description="Ulangi satu slot kalau kurang pas, atau unggah foto dari galeri. Setelah lengkap, lanjut ke editor untuk memilih template, filter, teks, dan stiker."
+          />
 
-          {notice ? (
-            <p
-              role="status"
-              className="mt-5 rounded-xl border border-mint/40 bg-mint-soft px-4 py-3 text-[13px] font-medium text-mint-deep"
-            >
-              {notice}
-            </p>
-          ) : null}
-          {soloError ? (
-            <p
-              role="alert"
-              className="mt-3 rounded-xl border border-danger/50 bg-danger/10 px-4 py-3 text-[13px] font-medium text-danger-deep"
-            >
-              {soloError}
-            </p>
-          ) : null}
-
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
-            {Array.from({ length: cells }, (_, index) => {
-              const shot = shots[index] ?? null
-              return (
-                <article
-                  key={index}
-                  className="flex flex-col rounded-[22px] border border-white/10 bg-surface p-2.5 sm:p-3"
-                >
-                  <div className="flex items-center justify-between gap-2 px-1 pb-2">
-                    <h2 className="text-[13px] font-bold text-ink">Jepretan {index + 1}</h2>
-                    {shot ? (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-mint-deep">
-                        <Check size={13} strokeWidth={2} aria-hidden="true" />
-                        Terisi
-                      </span>
-                    ) : (
-                      <span className="text-[11px] font-semibold text-ink-soft">Kosong</span>
-                    )}
-                  </div>
-                  {shot ? (
-                    <img
-                      src={shot}
-                      alt={`Jepretan ke-${index + 1}`}
-                      className="aspect-[4/3] w-full rounded-xl border border-line bg-paper-deep object-cover"
-                    />
-                  ) : (
-                    <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-line bg-paper/60 px-2 text-center">
-                      <span className="text-sm font-semibold text-ink">Slot kosong</span>
-                      <span className="text-[11px] leading-snug text-ink-soft">
-                        Ambil ulang atau unggah file
-                      </span>
-                    </div>
-                  )}
-                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                    <Button
-                      variant={shot ? 'secondary' : 'primary'}
-                      size="sm"
-                      className="px-3"
-                      onClick={() => void retakeShot(index)}
-                      disabled={capturing || uploading}
-                    >
-                      <Camera size={15} strokeWidth={1.75} aria-hidden="true" />
-                      {shot ? 'Ulangi' : 'Ambil'}
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      className="px-3"
-                      onClick={() => openUpload(index)}
-                      disabled={capturing || uploading}
-                    >
-                      <ImagePlus size={15} strokeWidth={1.75} aria-hidden="true" />
-                      Unggah
-                    </Button>
-                    {shot ? (
-                      <button
-                        type="button"
-                        aria-label={`Hapus jepretan ${index + 1}`}
-                        onClick={() => deleteShot(index)}
-                        disabled={capturing || uploading}
-                        className="inline-flex h-11 w-11 items-center justify-center rounded-md border-2 border-line text-ink-soft transition-colors hover:border-danger/60 hover:bg-danger/10 hover:text-danger-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
-                      </button>
-                    ) : null}
-                  </div>
-                </article>
-              )
-            })}
-          </div>
-
-          <div className="mt-6 flex flex-col gap-4 rounded-[24px] border border-white/10 bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-            <div>
-              <p className="text-[15px] font-bold text-ink">
-                {allFilled
-                  ? `${cells} dari ${cells} jepretan siap dihias`
-                  : `Masih ada ${missingCount} slot kosong`}
-              </p>
-              <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">
-                {allFilled
-                  ? 'Lanjut untuk memilih frame, filter, stiker, teks, video, lalu unduh.'
-                  : 'Isi semua slot dengan mengambil foto atau mengunggah file supaya layout tetap rapi.'}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant="ghost" size="md" onClick={() => setConfirmNew(true)}>
-                <RotateCcw size={17} strokeWidth={1.5} aria-hidden="true" />
-                Mulai baru
-              </Button>
-              <Button size="lg" onClick={advanceToEditor} disabled={!allFilled}>
-                {allFilled ? 'Lanjut pilih frame' : 'Lengkapi dulu'}
-              </Button>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div className="container-fun pt-6 sm:pt-8">
-          {stage === 'capture' ? (
-            <div className="mx-auto mb-4 flex max-w-2xl flex-col gap-1">
-              <p className="text-[11px] font-extrabold uppercase tracking-[0.22em] text-coral-deep">
-                Studio solo · sesi berjalan
-              </p>
-              <h1 className="font-sans text-2xl font-extrabold uppercase leading-tight tracking-[-0.01em] text-ink">
-                Jepretan {Math.min(captureIndex, cells)} dari {cells}
-              </h1>
-            </div>
-          ) : (
-            <header className="flex flex-wrap items-end justify-between gap-4">
-              <div className="max-w-[40ch]">
-                <p className="text-[11px] font-extrabold uppercase tracking-[0.22em] text-coral-deep">
-                  Studio solo
-                </p>
-                <h1 className="mt-2 font-sans text-[2rem] font-extrabold uppercase leading-[0.95] tracking-[-0.02em] text-ink sm:text-[2.75rem]">
-                  Bilik foto di browser
-                </h1>
-                <p className="mt-2 text-[14px] leading-relaxed text-ink-soft">
-                  Pilih layout, atur kamera, lalu jepret. Semua diproses di perangkatmu: tanpa
-                  watermark, tanpa akun, dan tanpa antre.
-                </p>
-              </div>
-              <StageRail current={0} />
-            </header>
-          )}
-
-          {notice ? (
-            <p
-              role="status"
-              className="mt-5 rounded-xl border border-mint/40 bg-mint-soft px-4 py-3 text-[13px] font-medium text-mint-deep"
-            >
-              {notice}
-            </p>
-          ) : null}
-          {soloError ? (
-            <p
-              role="alert"
-              className="mt-3 rounded-xl border border-danger/50 bg-danger/10 px-4 py-3 text-[13px] font-medium text-danger-deep"
-            >
-              {soloError}
-            </p>
-          ) : null}
-
-          <div
-            className={cn(
-              'mt-6 grid gap-5',
-              stage === 'capture'
-                ? 'mx-auto max-w-2xl'
-                : 'lg:grid-cols-[1.05fr_0.95fr] lg:items-start',
-            )}
-          >
-            <div className="flex min-w-0 flex-col gap-4">
-              <div
-                className={cn(
-                  'overflow-hidden rounded-[24px] border-2 bg-[#07060a] shadow-[0_18px_44px_-24px_rgba(0,0,0,0.95)]',
-                  stage === 'capture' ? 'border-coral/60' : 'border-white/10',
-                )}
+          <div className="container-page py-8 sm:py-10">
+            {notice ? (
+              <p
+                role="status"
+                className="mt-5 rounded-sm border border-mint/40 bg-mint-soft/60 px-3.5 py-2.5 text-[13px] font-medium text-mint-deep"
               >
-                <div
-                  className={cn(
-                    'relative w-full',
-                    stage === 'capture'
-                      ? 'aspect-[4/5] max-h-[62vh] sm:aspect-[4/3]'
-                      : 'aspect-[4/3] sm:aspect-video',
-                    camera.status !== 'live' && 'min-h-[300px] sm:min-h-[360px]',
-                  )}
-                >
-                  <video
-                    ref={videoRef}
-                    playsInline
-                    muted
-                    aria-label="Pratinjau kamera"
-                    className={cn(
-                      'h-full w-full object-cover transition-opacity duration-200 motion-reduce:transition-none',
-                      config.mirror && 'scale-x-[-1]',
-                      camera.status === 'live' ? 'opacity-100' : 'opacity-0',
-                    )}
-                  />
+                {notice}
+              </p>
+            ) : null}
+            {soloError ? (
+              <p
+                role="alert"
+                className="mt-3 rounded-sm border border-danger/40 bg-danger/5 px-3.5 py-2.5 text-[13px] font-medium text-danger-deep"
+              >
+                {soloError}
+              </p>
+            ) : null}
 
-                  <div
-                    aria-hidden="true"
-                    className={cn(
-                      'pointer-events-none absolute inset-0 bg-white transition-opacity duration-150 motion-reduce:transition-none',
-                      flash ? 'opacity-95' : 'opacity-0',
-                    )}
-                  />
-
-                  {isCapturing ? (
-                    <div
-                      role="status"
-                      aria-live="assertive"
-                      className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-[#07060a]/55 px-4 text-center text-white"
-                    >
-                      {countdown !== null ? (
-                        <>
-                          <p className="text-[11px] font-extrabold uppercase tracking-[0.22em] text-[#c8ff3d]">
-                            Jepretan {captureIndex} dari {cells}
-                          </p>
-                          <span
-                            key={`${captureIndex}-${countdown}`}
-                            className="ff-pop mt-2 font-sans text-[6rem] font-extrabold leading-none text-[#c8ff3d] drop-shadow-[0_4px_0_rgba(0,0,0,0.45)] sm:text-[8rem]"
-                          >
-                            {countdown === 0 ? 'Jepret' : countdown}
-                          </span>
-                        </>
-                      ) : breakCount !== null ? (
-                        <>
-                          <p className="text-[11px] font-extrabold uppercase tracking-[0.22em] text-[#c8ff3d]">
-                            Jeda
-                          </p>
-                          <p className="mt-2 font-sans text-3xl font-extrabold uppercase text-white sm:text-4xl">
-                            Siap-siap, {breakCount} detik lagi
-                          </p>
-                        </>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {Array.from({ length: cells }, (_, index) => {
+                const shot = shots[index] ?? null
+                return (
+                  <article
+                    key={index}
+                    className="flex flex-col rounded-lg border border-line bg-surface p-3 shadow-sticker"
+                  >
+                    <div className="flex items-center justify-between gap-2 px-1 pb-2">
+                      <h2 className="text-[13px] font-semibold text-ink">Jepretan {index + 1}</h2>
+                      {shot ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-mint-deep">
+                          <Check size={13} strokeWidth={1.5} aria-hidden="true" />
+                          Terisi
+                        </span>
                       ) : (
-                        <p className="font-sans text-2xl font-extrabold uppercase text-white">
-                          Menyiapkan kamera
-                        </p>
+                        <span className="text-[11px] font-medium text-ink-soft">Kosong</span>
                       )}
                     </div>
-                  ) : null}
-
-                  {!isCapturing && camera.status !== 'live' ? (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 px-6 text-center text-ink">
-                      <span className="flex h-14 w-14 items-center justify-center rounded-full border border-white/20 bg-white/5">
-                        {camera.status === 'blocked' ||
-                        camera.status === 'unsupported' ||
-                        camera.status === 'error' ? (
-                          <CameraOff size={24} strokeWidth={1.5} aria-hidden="true" />
-                        ) : (
-                          <Camera size={24} strokeWidth={1.5} aria-hidden="true" />
-                        )}
-                      </span>
-                      <div>
-                        <p className="font-sans text-xl font-extrabold uppercase">
-                          {camera.status === 'starting'
-                            ? 'Menyalakan kamera...'
-                            : 'Kamera belum menyala'}
-                        </p>
-                        <p className="mx-auto mt-1 max-w-[42ch] text-[13px] leading-relaxed text-ink-soft">
-                          {camera.message ??
-                            'Kami butuh izin kamera untuk pratinjau. Tidak ada rekaman yang dikirim ke mana pun.'}
-                        </p>
+                    {shot ? (
+                      <img
+                        src={shot}
+                        alt={`Jepretan ke-${index + 1}`}
+                        className="aspect-[4/3] w-full rounded-sm border border-line bg-paper-deep object-cover"
+                      />
+                    ) : (
+                      <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-1 rounded-sm border border-dashed border-line bg-paper/70 text-center">
+                        <span className="font-display text-lg text-ink-soft">Slot kosong</span>
+                        <span className="text-xs text-ink-soft">Ambil ulang atau unggah file</span>
                       </div>
-                      <div className="flex flex-wrap items-center justify-center gap-2">
-                        <Button
-                          variant="secondary"
-                          size="md"
-                          onClick={() => void camera.start()}
-                          disabled={camera.status === 'starting'}
+                    )}
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                      <Button
+                        variant={shot ? 'secondary' : 'primary'}
+                        size="sm"
+                        onClick={() => void retakeShot(index)}
+                        disabled={capturing || uploading}
+                      >
+                        <Camera size={16} strokeWidth={1.5} aria-hidden="true" />
+                        {shot ? 'Ulangi' : 'Ambil foto'}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => openUpload(index)}
+                        disabled={capturing || uploading}
+                      >
+                        <ImagePlus size={16} strokeWidth={1.5} aria-hidden="true" />
+                        Unggah
+                      </Button>
+                      {shot ? (
+                        <button
+                          type="button"
+                          aria-label={`Hapus jepretan ${index + 1}`}
+                          onClick={() => deleteShot(index)}
+                          disabled={capturing || uploading}
+                          className="ml-auto inline-flex h-11 w-11 items-center justify-center rounded-md border-2 border-line text-ink-soft transition-colors hover:border-danger/50 hover:bg-danger/5 hover:text-danger-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                          {camera.status === 'starting'
-                            ? 'Menyalakan...'
-                            : camera.status === 'idle'
-                              ? 'Nyalakan kamera'
-                              : 'Coba lagi'}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="md"
-                          onClick={() => openUpload(null)}
-                          disabled={uploading}
-                        >
-                          <ImagePlus size={17} strokeWidth={1.5} aria-hidden="true" />
-                          Unggah foto
-                        </Button>
-                      </div>
+                          <Trash2 size={17} strokeWidth={1.5} aria-hidden="true" />
+                        </button>
+                      ) : null}
                     </div>
-                  ) : null}
-                </div>
+                  </article>
+                )
+              })}
+            </div>
 
-                <div className="flex flex-col gap-3 bg-surface p-3 sm:p-4">
-                  {isCapturing ? (
-                    <>
+            <div className="mt-6 flex flex-col gap-4 rounded-lg border border-line bg-surface p-4 shadow-sticker sm:flex-row sm:items-center sm:justify-between sm:p-5">
+              <div>
+                <p className="text-sm font-semibold text-ink">
+                  {allFilled
+                    ? `${cells} dari ${cells} jepretan siap dihias`
+                    : `Masih ada ${missingCount} slot kosong`}
+                </p>
+                <p className="mt-0.5 text-[13px] text-ink-soft">
+                  {allFilled
+                    ? 'Lanjut ke editor untuk memilih template, latar, filter, teks, dan stiker.'
+                    : 'Isi semua slot dengan mengambil foto atau mengunggah file supaya layout tetap rapi.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="ghost" size="md" onClick={() => setConfirmNew(true)}>
+                  <RotateCcw size={17} strokeWidth={1.5} aria-hidden="true" />
+                  Mulai baru
+                </Button>
+                <Button size="lg" onClick={advanceToEditor} disabled={!allFilled}>
+                  Lanjut ke editor
+                </Button>
+              </div>
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          <PageHeader
+            eyebrow="Studio solo"
+            title="Bilik foto di browser, tanpa antre"
+            description="Pilih layout, nyalakan kamera, lalu jepret. Semua diproses di perangkatmu: tanpa watermark, tanpa akun, dan fotomu tetap di perangkat ini."
+          />
+
+          <div className="container-page py-8 sm:py-10">
+            {notice ? (
+              <p
+                role="status"
+                className="mt-5 rounded-sm border border-mint/40 bg-mint-soft/60 px-3.5 py-2.5 text-[13px] font-medium text-mint-deep"
+              >
+                {notice}
+              </p>
+            ) : null}
+            {soloError ? (
+              <p
+                role="alert"
+                className="mt-3 rounded-sm border border-danger/40 bg-danger/5 px-3.5 py-2.5 text-[13px] font-medium text-danger-deep"
+              >
+                {soloError}
+              </p>
+            ) : null}
+
+            <div className="mt-7 grid gap-6 lg:grid-cols-[1.2fr_0.8fr] lg:items-start">
+              <div className="flex min-w-0 flex-col gap-4">
+                <div className="overflow-hidden rounded-lg border-2 border-[#1f1b2d] bg-[#1f1b2d] shadow-sticker">
+                  <div
+                    className={cn(
+                      'relative aspect-video w-full',
+                      camera.status !== 'live' && 'min-h-[360px]',
+                    )}
+                  >
+                    <video
+                      ref={videoRef}
+                      playsInline
+                      muted
+                      aria-label="Pratinjau kamera"
+                      className={cn(
+                        'h-full w-full object-cover transition-opacity duration-200 motion-reduce:transition-none',
+                        config.mirror && 'scale-x-[-1]',
+                        camera.status === 'live' ? 'opacity-100' : 'opacity-0',
+                      )}
+                    />
+
+                    <div
+                      aria-hidden="true"
+                      className={cn(
+                        'pointer-events-none absolute inset-0 bg-paper transition-opacity duration-150 motion-reduce:transition-none',
+                        flash ? 'opacity-95' : 'opacity-0',
+                      )}
+                    />
+
+                    {isCapturing ? (
+                      <div
+                        role="status"
+                        aria-live="assertive"
+                        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-[#1f1b2d]/55 px-4 text-center text-[#fff8f0]"
+                      >
+                        {countdown !== null ? (
+                          <>
+                            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#fff8f0]/85">
+                              Jepretan {captureIndex} dari {cells}
+                            </p>
+                            <span className="mt-2 font-display text-[5.5rem] font-semibold leading-none drop-shadow-[0_2px_18px_rgba(0,0,0,0.4)] sm:text-[7.5rem]">
+                              {countdown === 0 ? 'Jepret' : countdown}
+                            </span>
+                          </>
+                        ) : breakCount !== null ? (
+                          <>
+                            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#fff8f0]/85">
+                              Jeda
+                            </p>
+                            <p className="mt-2 font-display text-3xl sm:text-4xl">
+                              Siap-siap, {breakCount} detik lagi
+                            </p>
+                          </>
+                        ) : (
+                          <p className="font-display text-3xl">Menyiapkan kamera</p>
+                        )}
+                      </div>
+                    ) : null}
+
+                    {!isCapturing && camera.status !== 'live' ? (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 px-6 text-center text-[#fff8f0]">
+                        <span className="flex h-14 w-14 items-center justify-center rounded-full border border-[#fff8f0]/25">
+                          {camera.status === 'blocked' ||
+                          camera.status === 'unsupported' ||
+                          camera.status === 'error' ? (
+                            <CameraOff size={24} strokeWidth={1.5} aria-hidden="true" />
+                          ) : (
+                            <Camera size={24} strokeWidth={1.5} aria-hidden="true" />
+                          )}
+                        </span>
+                        <div>
+                          <p className="font-display text-xl">
+                            {camera.status === 'starting'
+                              ? 'Menyalakan kamera...'
+                              : 'Kamera belum menyala'}
+                          </p>
+                          <p className="mx-auto mt-1 max-w-[42ch] text-[13px] leading-relaxed text-[#fff8f0]/75">
+                            {camera.message ??
+                              'Kami butuh izin kamera untuk pratinjau. Tidak ada rekaman yang dikirim ke mana pun.'}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => void camera.start()}
+                            disabled={camera.status === 'starting'}
+                            className="inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md border-2 border-[#fff8f0]/45 bg-transparent px-4 text-[13px] font-semibold text-[#fff8f0] transition-colors hover:border-[#fff8f0]/75 hover:bg-[#fff8f0]/10 disabled:cursor-not-allowed disabled:opacity-55"
+                          >
+                            {camera.status === 'starting'
+                              ? 'Menyalakan...'
+                              : camera.status === 'idle'
+                                ? 'Nyalakan kamera'
+                                : 'Coba lagi'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openUpload(null)}
+                            disabled={uploading}
+                            className="inline-flex h-11 items-center gap-2 rounded-md px-4 text-[13px] font-semibold text-[#fff8f0] underline-offset-4 transition-colors hover:bg-[#fff8f0]/10 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fff8f0] disabled:cursor-not-allowed disabled:opacity-60"
+                          >
+                            <ImagePlus size={17} strokeWidth={1.5} aria-hidden="true" />
+                            Unggah foto
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <div className="flex flex-col gap-3 bg-surface p-3 sm:p-4">
+                    {isCapturing ? (
+                      <>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {Array.from({ length: cells }, (_, index) => {
+                            const shot = shots[index]
+                            const active = captureIndex === index + 1 && countdown !== null
+                            return (
+                              <div
+                                key={index}
+                                className={cn(
+                                  'relative h-14 w-20 overflow-hidden rounded-sm border-2 bg-paper-deep',
+                                  shot
+                                    ? 'border-mint'
+                                    : active
+                                      ? 'border-coral'
+                                      : 'border-dashed border-line',
+                                )}
+                              >
+                                {shot ? (
+                                  <img
+                                    src={shot}
+                                    alt={`Jepretan ke-${index + 1} tersimpan`}
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <span className="flex h-full w-full items-center justify-center text-[11px] font-semibold text-ink-soft">
+                                    {index + 1}
+                                  </span>
+                                )}
+                              </div>
+                            )
+                          })}
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-[13px] text-ink-soft" role="status" aria-live="polite">
+                            {countdown !== null
+                              ? `Bersiap, jepretan ${captureIndex} dari ${cells} dalam ${countdown === 0 ? 'sekarang' : `${countdown} detik`}.`
+                              : breakCount !== null
+                                ? `Jeda ${breakCount} detik sebelum jepretan berikutnya.`
+                                : `Menyiapkan jepretan ${captureIndex} dari ${cells}.`}
+                          </p>
+                          <Button variant="secondary" size="sm" onClick={cancelCapture}>
+                            Batalkan sesi
+                          </Button>
+                        </div>
+                      </>
+                    ) : (
                       <div className="flex flex-wrap items-center gap-2">
-                        {Array.from({ length: cells }, (_, index) => {
-                          const shot = shots[index]
-                          const active = captureIndex === index + 1 && countdown !== null
-                          return (
-                            <div
-                              key={index}
-                              className={cn(
-                                'relative h-14 w-20 overflow-hidden rounded-lg border-2 bg-paper-deep',
-                                shot
-                                  ? 'border-mint'
-                                  : active
-                                    ? 'border-coral'
-                                    : 'border-dashed border-line',
-                              )}
-                            >
-                              {shot ? (
-                                <img
-                                  src={shot}
-                                  alt={`Jepretan ke-${index + 1} tersimpan`}
-                                  className="h-full w-full object-cover"
-                                />
-                              ) : (
-                                <span className="flex h-full w-full items-center justify-center text-[11px] font-bold text-ink-soft">
-                                  {index + 1}
-                                </span>
-                              )}
-                            </div>
-                          )
-                        })}
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-[13px] text-ink-soft" role="status" aria-live="polite">
-                          {countdown !== null
-                            ? `Bersiap, jepretan ${captureIndex} dari ${cells} dalam ${countdown === 0 ? 'sekarang' : `${countdown} detik`}.`
-                            : breakCount !== null
-                              ? `Jeda ${breakCount} detik sebelum jepretan berikutnya.`
-                              : `Menyiapkan jepretan ${captureIndex} dari ${cells}.`}
-                        </p>
-                        <Button variant="secondary" size="sm" onClick={cancelCapture}>
-                          Batalkan sesi
-                        </Button>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                         <Button
                           size="lg"
-                          className="w-full sm:w-auto"
                           onClick={() => void startSession()}
                           disabled={camera.status === 'starting' || uploading}
                         >
-                          <Camera size={18} strokeWidth={1.75} aria-hidden="true" />
+                          <Camera size={18} strokeWidth={1.5} aria-hidden="true" />
                           {camera.status === 'starting'
                             ? 'Menyiapkan...'
-                            : `Mulai sekarang (${cells} foto)`}
+                            : `Mulai jepret (${cells} foto)`}
                         </Button>
                         <Button
                           variant="secondary"
                           size="lg"
-                          className="w-full sm:w-auto"
                           onClick={() => openUpload(null)}
                           disabled={uploading || camera.status === 'starting'}
                         >
-                          <ImagePlus size={18} strokeWidth={1.75} aria-hidden="true" />
+                          <ImagePlus size={18} strokeWidth={1.5} aria-hidden="true" />
                           {uploading ? 'Memuat foto...' : 'Unggah foto'}
                         </Button>
                         {camera.status === 'live' && camera.devices.length > 1 ? (
-                          <div className="flex items-center gap-2 sm:ml-auto">
+                          <div className="ml-auto flex items-center gap-2">
                             <label
                               htmlFor="solo-camera-select"
-                              className="text-[13px] font-semibold text-ink-soft"
+                              className="text-[13px] font-medium text-ink-soft"
                             >
                               Kamera
                             </label>
@@ -907,7 +823,7 @@ export function SoloStudio() {
                               onChange={(event) => {
                                 if (event.target.value) void camera.selectDevice(event.target.value)
                               }}
-                              className="h-11 max-w-[190px] rounded-md border-2 border-field bg-surface px-2 text-sm text-ink focus:border-coral focus:outline-none"
+                              className="h-11 max-w-[200px] rounded-sm border border-field bg-surface px-2 text-sm text-ink focus:border-ink/50 focus:outline-none"
                             >
                               {camera.devices.map((device, index) => (
                                 <option key={device.deviceId} value={device.deviceId}>
@@ -918,77 +834,60 @@ export function SoloStudio() {
                           </div>
                         ) : null}
                       </div>
-                      <p className="text-[12px] leading-relaxed text-ink-soft">
-                        Kamera hanya hidup di tab ini. Tekan <strong>Mulai sekarang</strong> untuk
-                        menjepret {cells} foto otomatis dengan jeda {config.intervalSeconds} detik.
-                      </p>
-                    </>
-                  )}
+                    )}
+                  </div>
                 </div>
-              </div>
 
-              {stage === 'setup' ? (
-                <div className="rounded-[20px] border border-dashed border-line bg-surface/60 px-4 py-3.5 text-[13px] leading-relaxed text-ink-soft">
+                <div className="rounded-md border border-dashed border-line bg-paper/70 px-4 py-3 text-[13px] leading-relaxed text-ink-soft">
                   Belum ada kamera atau izinnya diblokir? Tombol <strong>Unggah foto</strong>{' '}
                   memakai file JPG, PNG, atau WebP dari galeri (maksimal 10 MB per file) dan tetap
                   diproses di perangkatmu.
                 </div>
-              ) : null}
-            </div>
+              </div>
 
-            {stage === 'setup' ? (
-              <aside className="flex min-w-0 flex-col gap-4">
-                <section className="rounded-[24px] border border-white/10 bg-surface p-4 sm:p-5">
+              <aside className="flex min-w-0 flex-col gap-5">
+                <Card>
                   <div className="flex items-center justify-between gap-3">
-                    <h2 className="font-sans text-lg font-extrabold uppercase tracking-[-0.01em] text-ink">
-                      Layout
-                    </h2>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/5 px-3 py-1.5 text-[11px] font-bold text-ink-soft">
-                      {layout.name} · {cells} foto
-                    </span>
+                    <h2 className="text-lg font-semibold tracking-tight text-ink">Layout</h2>
+                    <span className="text-xs text-ink-soft">{cells} foto</span>
                   </div>
-                  <div
-                    role="group"
-                    aria-label="Pilih layout"
-                    className="scrollbar-none -mx-1 mt-3 flex snap-x gap-2 overflow-x-auto px-1 pb-1"
-                  >
+                  <div className="mt-3 grid grid-cols-2 gap-2">
                     {LAYOUTS.map((item) => {
                       const active = item.id === config.layoutId
+                      const locked = isCapturing || shots.some(Boolean)
                       return (
                         <button
                           key={item.id}
                           type="button"
                           aria-pressed={active}
-                          disabled={layoutLocked}
+                          disabled={locked}
                           title={item.description}
                           onClick={() => {
-                            if (layoutLocked) return
+                            if (locked) return
                             setConfig((prev) => ({ ...prev, layoutId: item.id }))
                             shotsRef.current = []
                             setShots([])
                             setNotice(null)
                           }}
                           className={cn(
-                            'flex w-[124px] shrink-0 snap-start flex-col gap-2 rounded-2xl border-2 p-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-55',
+                            'relative flex flex-col gap-2 rounded-md border-2 p-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-55 sm:flex-row sm:items-center sm:gap-2.5',
                             active
-                              ? 'border-coral bg-coral-soft'
-                              : 'border-line bg-paper/50 hover:border-ink/40 hover:bg-paper',
+                              ? 'border-ink bg-coral-soft'
+                              : 'border-line bg-surface hover:border-ink/40 hover:bg-paper',
                           )}
                         >
-                          <span className="flex items-center justify-between gap-1">
-                            <LayoutGlyph layoutId={item.id} />
-                            {active ? (
-                              <Check
-                                size={16}
-                                strokeWidth={2}
-                                aria-hidden="true"
-                                className="shrink-0 text-coral-deep"
-                              />
-                            ) : null}
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block truncate text-[13px] font-bold leading-tight text-ink">
+                          <LayoutGlyph layoutId={item.id} />
+                          <span className="min-w-0 sm:flex-1">
+                            <span className="flex items-center justify-between gap-1 text-[13px] font-semibold leading-tight text-ink">
                               {item.name}
+                              {active ? (
+                                <Check
+                                  size={16}
+                                  strokeWidth={1.5}
+                                  aria-hidden="true"
+                                  className="shrink-0 text-ink"
+                                />
+                              ) : null}
                             </span>
                             <span className="mt-0.5 block text-[11px] text-ink-soft">
                               {item.cells} foto · {item.aspectRatio}
@@ -1004,13 +903,13 @@ export function SoloStudio() {
                       ? ' Layout dikunci selama masih ada foto di sesi ini.'
                       : ''}
                   </p>
-                </section>
+                </Card>
 
-                <section className="rounded-[24px] border border-white/10 bg-surface p-4 sm:p-5">
-                  <h2 className="font-sans text-lg font-extrabold uppercase tracking-[-0.01em] text-ink">
+                <Card>
+                  <h2 className="text-lg font-semibold tracking-tight text-ink">
                     Pengaturan jepret
                   </h2>
-                  <div className="mt-3 grid grid-cols-2 gap-3">
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     <SelectField
                       label="Hitung mundur"
                       value={String(config.countdownSeconds)}
@@ -1024,7 +923,7 @@ export function SoloStudio() {
                       }))}
                     />
                     <SelectField
-                      label="Jeda antar"
+                      label="Jeda antar jepretan"
                       value={String(config.intervalSeconds)}
                       disabled={isCapturing}
                       onChange={(value) =>
@@ -1035,7 +934,7 @@ export function SoloStudio() {
                         label: `${index + 1} detik`,
                       }))}
                     />
-                    <div className="col-span-2">
+                    <div className="sm:col-span-2">
                       <SelectField
                         label="Filter awal"
                         value={config.filterId}
@@ -1054,8 +953,13 @@ export function SoloStudio() {
                       />
                     </div>
                   </div>
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                    <label className="flex min-h-11 cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-paper/50 px-3 py-2.5 text-[13px] font-semibold text-ink">
+                  <div className="mt-4 flex flex-col gap-2.5">
+                    <label
+                      className={cn(
+                        'flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-line bg-paper/60 px-3 text-sm text-ink',
+                        isCapturing && 'cursor-not-allowed opacity-60',
+                      )}
+                    >
                       <input
                         type="checkbox"
                         checked={config.mirror}
@@ -1063,16 +967,21 @@ export function SoloStudio() {
                         onChange={(event) =>
                           setConfig((prev) => ({ ...prev, mirror: event.target.checked }))
                         }
-                        className="mt-0.5 h-5 w-5 rounded-[4px] accent-[var(--bb-coral)]"
+                        className="h-5 w-5 rounded-[4px] border-line accent-coral"
                       />
                       <span>
                         Efek cermin
-                        <span className="block text-[11px] font-normal leading-snug text-ink-soft">
-                          Balik gambar seperti kaca.
+                        <span className="block text-xs text-ink-soft">
+                          Membalik gambar seperti kaca saat mengambil foto.
                         </span>
                       </span>
                     </label>
-                    <label className="flex min-h-11 cursor-pointer items-start gap-2.5 rounded-xl border border-line bg-paper/50 px-3 py-2.5 text-[13px] font-semibold text-ink">
+                    <label
+                      className={cn(
+                        'flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-line bg-paper/60 px-3 text-sm text-ink',
+                        isCapturing && 'cursor-not-allowed opacity-60',
+                      )}
+                    >
                       <input
                         type="checkbox"
                         checked={config.sound}
@@ -1080,61 +989,60 @@ export function SoloStudio() {
                         onChange={(event) =>
                           setConfig((prev) => ({ ...prev, sound: event.target.checked }))
                         }
-                        className="mt-0.5 h-5 w-5 rounded-[4px] accent-[var(--bb-coral)]"
+                        className="h-5 w-5 rounded-[4px] border-line accent-coral"
                       />
                       <span>
                         Suara hitung mundur
-                        <span className="block text-[11px] font-normal leading-snug text-ink-soft">
-                          Bunyi tik dan rana.
+                        <span className="block text-xs text-ink-soft">
+                          Bunyi tik dan rana saat menjepret.
                         </span>
                       </span>
                     </label>
                   </div>
-                </section>
+                </Card>
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <section className="rounded-[24px] border border-white/10 bg-surface p-4 sm:p-5">
-                    <h2 className="flex items-center gap-2 text-[14px] font-bold text-ink">
-                      <ShieldCheck
-                        size={18}
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                        className="text-mint-deep"
-                      />
-                      Privasi singkat
-                    </h2>
-                    <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-4 text-[12px] leading-relaxed text-ink-soft">
-                      <li>Frame kamera hanya hidup di memori tab ini.</li>
-                      <li>Foto dan hiasan disimpan sementara di IndexedDB browser ini.</li>
-                      <li>Unduhan langsung ke perangkatmu tanpa watermark.</li>
-                    </ul>
-                  </section>
+                <Card>
+                  <h2 className="flex items-center gap-2 text-[15px] font-semibold text-ink">
+                    <ShieldCheck
+                      size={18}
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                      className="text-mint-deep"
+                    />
+                    Privasi singkat
+                  </h2>
+                  <ul className="mt-2.5 flex flex-col gap-1.5 text-[13px] leading-relaxed text-ink-soft">
+                    <li>Frame kamera hanya hidup di memori tab ini.</li>
+                    <li>Foto dan hasil hiasan disimpan sementara di IndexedDB browser ini.</li>
+                    <li>Unduhan langsung dari browser ke perangkatmu tanpa watermark.</li>
+                  </ul>
+                </Card>
 
-                  <section className="rounded-[24px] border border-dashed border-line bg-surface/60 p-4 sm:p-5">
-                    <h2 className="flex items-center gap-2 text-[14px] font-bold text-ink">
-                      <Users
-                        size={18}
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                        className="text-coral-deep"
-                      />
-                      Mau foto berdua?
-                    </h2>
-                    <p className="mt-2 text-[12px] leading-relaxed text-ink-soft">
-                      Buat room, kirim kode 6 huruf, lalu jepret serentak dari dua perangkat.
-                    </p>
-                    <Link
-                      to="/ruang/baru"
-                      className="mt-2 inline-flex min-h-11 items-center text-[13px] font-bold text-coral-deep underline-offset-4 hover:underline"
-                    >
-                      Buat room berdua
-                    </Link>
-                  </section>
+                <div className="rounded-lg border border-dashed border-line bg-paper-deep/40 p-5">
+                  <p className="flex items-center gap-2 text-[13px] font-semibold text-ink">
+                    <Users
+                      size={17}
+                      strokeWidth={1.5}
+                      aria-hidden="true"
+                      className="text-coral-deep"
+                    />
+                    Mau foto berdua?
+                  </p>
+                  <p className="mt-1.5 text-[13px] leading-relaxed text-ink-soft">
+                    Buat room, kirim kode 6 huruf ke pasanganmu, lalu jepret serentak dari dua
+                    perangkat. Hasilnya bisa digabung dalam satu sel atau strip terpisah.
+                  </p>
+                  <Link
+                    to="/ruang/baru"
+                    className="mt-3 inline-flex h-11 items-center text-[13px] font-semibold text-coral-deep underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                  >
+                    Buat room berdua
+                  </Link>
                 </div>
               </aside>
-            ) : null}
+            </div>
           </div>
-        </div>
+        </>
       )}
 
       <ConfirmDialog
@@ -1149,6 +1057,6 @@ export function SoloStudio() {
         onCancel={() => setConfirmNew(false)}
         onConfirm={performStartNew}
       />
-    </div>
+    </>
   )
 }

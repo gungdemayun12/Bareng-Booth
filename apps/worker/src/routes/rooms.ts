@@ -1,0 +1,254 @@
+import { Hono } from 'hono'
+import { and, eq, isNull, sql } from 'drizzle-orm'
+import {
+  CreateRoomInputSchema,
+  JoinRoomInputSchema,
+  LIMITS,
+  RoomCodeSchema,
+  type RoomEnterResponse,
+  type RoomPreviewResponse,
+  type RoomStatus,
+} from '@barengbooth/shared'
+import { createDb, schema } from '../db/client'
+import type { Env } from '../env'
+import { AppError, ok } from '../lib/errors'
+import { generateRoomCode, newId } from '../lib/ids'
+import { resolveParticipantSecret, signParticipantToken } from '../lib/tokens'
+
+export const rooms = new Hono<{ Bindings: Env }>()
+
+async function readJson(c: { req: { json: () => Promise<unknown> } }): Promise<unknown> {
+  try {
+    return await c.req.json()
+  } catch {
+    throw new AppError('BAD_REQUEST', 'Body request harus berupa JSON yang valid.')
+  }
+}
+
+function shareUrl(baseUrl: string, code: string): string {
+  return `${baseUrl.replace(/\/+$/, '')}/ruang/${code}`
+}
+
+function toRoomStatus(value: string): RoomStatus {
+  return value === 'active' || value === 'ended' || value === 'expired' ? value : 'waiting'
+}
+
+/** POST /api/rooms : buat room baru (tamu atau user login). */
+rooms.post('/', async (c) => {
+  const input = CreateRoomInputSchema.parse(await readJson(c))
+  const db = createDb(c.env.DB)
+  const now = Date.now()
+
+  const roomId = newId('rom')
+  const participantId = newId('par')
+  const guestId = newId('gst')
+  const participantKey = `guest:${guestId}`
+
+  let code = generateRoomCode()
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const existing = await db
+      .select({ id: schema.rooms.id })
+      .from(schema.rooms)
+      .where(eq(schema.rooms.code, code))
+      .limit(1)
+    if (existing.length === 0) break
+    code = generateRoomCode()
+  }
+
+  const expiresAt = now + LIMITS.ROOM_TTL_MS
+  await db.batch([
+    db.insert(schema.rooms).values({
+      id: roomId,
+      code,
+      name: input.roomName ?? null,
+      hostGuestId: guestId,
+      maxParticipants: LIMITS.ROOM_MAX_PARTICIPANTS,
+      status: 'waiting',
+      createdAt: now,
+      expiresAt,
+      lastActivityAt: now,
+    }),
+    db.insert(schema.roomParticipants).values({
+      id: participantId,
+      roomId,
+      guestId,
+      participantKey,
+      displayName: input.displayName,
+      role: 'host',
+      joinedAt: now,
+      lastSeenAt: now,
+    }),
+  ])
+
+  const secret = resolveParticipantSecret(c.env.PARTICIPANT_TOKEN_SECRET, c.env.APP_ENV)
+  const participantToken = await signParticipantToken(
+    {
+      sub: participantId,
+      roomId,
+      roomCode: code,
+      key: participantKey,
+      role: 'host',
+      displayName: input.displayName,
+      kind: 'guest',
+    },
+    secret,
+  )
+
+  const stub = c.env.ROOMS.get(c.env.ROOMS.idFromName(code))
+  await stub.fetch(
+    new Request('https://room.internal/internal/init', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        roomId,
+        code,
+        name: input.roomName ?? null,
+        hostKey: participantKey,
+        maxParticipants: LIMITS.ROOM_MAX_PARTICIPANTS,
+      }),
+    }),
+  )
+
+  const baseUrl = c.env.APP_URL || new URL(c.req.url).origin
+  const data: RoomEnterResponse = {
+    room: {
+      id: roomId,
+      code,
+      name: input.roomName ?? null,
+      status: 'waiting',
+      maxParticipants: LIMITS.ROOM_MAX_PARTICIPANTS,
+      expiresAt,
+    },
+    self: {
+      participantId,
+      participantKey,
+      role: 'host',
+      displayName: input.displayName,
+    },
+    participantToken,
+    shareUrl: shareUrl(baseUrl, code),
+  }
+  return ok(c, data, 201)
+})
+
+/** GET /api/rooms/:code : pratinjau room sebelum join. */
+rooms.get('/:code', async (c) => {
+  const code = RoomCodeSchema.parse(c.req.param('code'))
+  const db = createDb(c.env.DB)
+  const rows = await db.select().from(schema.rooms).where(eq(schema.rooms.code, code)).limit(1)
+  const room = rows[0]
+  if (!room) throw new AppError('ROOM_NOT_FOUND', 'Room tidak ditemukan. Cek lagi kodenya, ya.')
+
+  const now = Date.now()
+  if (room.status === 'ended' || room.status === 'expired' || room.expiresAt <= now) {
+    throw new AppError('ROOM_ENDED', 'Room ini sudah berakhir.')
+  }
+
+  const countRows = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(schema.roomParticipants)
+    .where(and(eq(schema.roomParticipants.roomId, room.id), isNull(schema.roomParticipants.leftAt)))
+  const joinedCount = Number(countRows[0]?.count ?? 0)
+
+  const data: RoomPreviewResponse = {
+    code: room.code,
+    name: room.name,
+    status: toRoomStatus(room.status),
+    maxParticipants: room.maxParticipants,
+    joinedCount,
+    seatsLeft: Math.max(0, room.maxParticipants - joinedCount),
+  }
+  return ok(c, data)
+})
+
+/** POST /api/rooms/:code/join : gabung room sebagai tamu. */
+rooms.post('/:code/join', async (c) => {
+  const code = RoomCodeSchema.parse(c.req.param('code'))
+  const input = JoinRoomInputSchema.parse(await readJson(c))
+  const db = createDb(c.env.DB)
+  const now = Date.now()
+
+  const roomRows = await db.select().from(schema.rooms).where(eq(schema.rooms.code, code)).limit(1)
+  const room = roomRows[0]
+  if (!room) throw new AppError('ROOM_NOT_FOUND', 'Room tidak ditemukan. Cek lagi kodenya, ya.')
+  if (room.status === 'ended' || room.status === 'expired' || room.expiresAt <= now) {
+    throw new AppError('ROOM_ENDED', 'Room ini sudah berakhir.')
+  }
+
+  const countRows = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(schema.roomParticipants)
+    .where(and(eq(schema.roomParticipants.roomId, room.id), isNull(schema.roomParticipants.leftAt)))
+  const joinedCount = Number(countRows[0]?.count ?? 0)
+  if (joinedCount >= room.maxParticipants) {
+    throw new AppError(
+      'ROOM_FULL',
+      `Room ini sudah penuh (${joinedCount}/${room.maxParticipants}). Minta host membuat room baru, ya.`,
+    )
+  }
+
+  const participantId = newId('par')
+  const guestId = newId('gst')
+  const participantKey = `guest:${guestId}`
+
+  await db.insert(schema.roomParticipants).values({
+    id: participantId,
+    roomId: room.id,
+    guestId,
+    participantKey,
+    displayName: input.displayName,
+    role: 'member',
+    joinedAt: now,
+    lastSeenAt: now,
+  })
+  await db.update(schema.rooms).set({ lastActivityAt: now }).where(eq(schema.rooms.id, room.id))
+
+  const secret = resolveParticipantSecret(c.env.PARTICIPANT_TOKEN_SECRET, c.env.APP_ENV)
+  const participantToken = await signParticipantToken(
+    {
+      sub: participantId,
+      roomId: room.id,
+      roomCode: room.code,
+      key: participantKey,
+      role: 'member',
+      displayName: input.displayName,
+      kind: 'guest',
+    },
+    secret,
+  )
+
+  const baseUrl = c.env.APP_URL || new URL(c.req.url).origin
+  const data: RoomEnterResponse = {
+    room: {
+      id: room.id,
+      code: room.code,
+      name: room.name,
+      status: toRoomStatus(room.status),
+      maxParticipants: room.maxParticipants,
+      expiresAt: room.expiresAt,
+    },
+    self: {
+      participantId,
+      participantKey,
+      role: 'member',
+      displayName: input.displayName,
+    },
+    participantToken,
+    shareUrl: shareUrl(baseUrl, room.code),
+  }
+  return ok(c, data, 201)
+})
+
+/**
+ * GET /api/rooms/:code/ws : upgrade WebSocket, diteruskan ke RoomDO.
+ * Token peserta dikirim lewat query string (`?token=...`) karena browser
+ * tidak bisa menetapkan header Authorization pada WebSocket.
+ */
+rooms.get('/:code/ws', async (c) => {
+  const code = RoomCodeSchema.parse(c.req.param('code'))
+  const token = c.req.query('token')
+  if (!token) throw new AppError('INVALID_TOKEN', 'Token peserta wajib disertakan.')
+
+  const stub = c.env.ROOMS.get(c.env.ROOMS.idFromName(code))
+  return stub.fetch(c.req.raw)
+})

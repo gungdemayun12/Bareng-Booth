@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="id" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>BarengBooth : photobooth online gratis, foto bareng tanpa satu kota</title>
+    <meta
+      name="description"
+      content="BarengBooth adalah photobooth online gratis. Jepret foto strip ala bilik foto, ajak satu orang lewat kode room 6 huruf, lalu simpan hasilnya. Tanpa install, tanpa login untuk mulai."
+    />
+    <meta name="theme-color" content="#fff8f0" />
+    <meta property="og:title" content="BarengBooth : photobooth online gratis" />
+    <meta
+      property="og:description"
+      content="Foto bareng, tanpa harus satu kota. Room 2 orang, countdown tersinkron, hasil strip siap diunduh."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      ;(function () {
+        try {
+          var saved = localStorage.getItem('barengbooth-theme')
+          var theme =
+            saved === 'light' || saved === 'dark'
+              ? saved
+              : window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light'
+          document.documentElement.dataset.theme = theme
+          document.documentElement.style.colorScheme = theme
+          var meta = document.querySelector('meta[name="theme-color"]')
+          if (meta) meta.setAttribute('content', theme === 'dark' ? '#131019' : '#fff8f0')
+        } catch (error) {}
+      })()
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

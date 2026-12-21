@@ -1,0 +1,40 @@
+{
+  "name": "barengbooth",
+  "version": "0.1.0",
+  "private": true,
+  "description": "BarengBooth : Photobooth online gratis, 100% berjalan di Cloudflare.",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @barengbooth/web dev",
+    "dev:web": "pnpm --filter @barengbooth/web dev",
+    "dev:worker": "pnpm --filter @barengbooth/worker dev",
+    "build": "pnpm --filter @barengbooth/web build",
+    "preview": "pnpm build && pnpm --filter @barengbooth/worker preview",
+    "deploy": "pnpm build && pnpm --filter @barengbooth/worker deploy",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "test:integration": "pnpm build && pnpm --filter @barengbooth/worker test:integration",
+    "test:e2e": "playwright test",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "pnpm lint && pnpm format:check && pnpm -r typecheck && pnpm -r test && pnpm build",
+    "cf-typegen": "pnpm --filter @barengbooth/worker cf-typegen",
+    "db:generate": "pnpm --filter @barengbooth/worker db:generate",
+    "db:migrate:local": "pnpm --filter @barengbooth/worker db:migrate:local",
+    "db:migrate:remote": "pnpm --filter @barengbooth/worker db:migrate:remote"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "typescript-eslint": "^8.76.0"
+  }
+}

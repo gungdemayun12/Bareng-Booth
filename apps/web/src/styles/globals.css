@@ -1,0 +1,258 @@
+@import 'tailwindcss';
+
+/*
+ * Token desain mengikuti PRD §13.1 (arah visual "studio foto keliling").
+ * Warna diarahkan lewat variabel supaya mode terang dan gelap memakai
+ * nama token yang sama di seluruh komponen.
+ */
+@theme {
+  --font-display: 'Fraunces Variable', 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-sans:
+    'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system,
+    'Segoe UI', sans-serif;
+
+  /* Radius PRD: sm 10 / md 16 / lg 24 / pill 999 px */
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+
+  --shadow-sticker: 0 2px 0 var(--bb-sticker-a), 0 14px 34px -14px var(--bb-sticker-b);
+}
+
+@theme inline {
+  /* Palet inti PRD §13.1 */
+  --color-ink: var(--bb-ink);
+  --color-paper: var(--bb-paper);
+  --color-surface: var(--bb-surface);
+  --color-coral: var(--bb-coral);
+  --color-sun: var(--bb-sun);
+  --color-mint: var(--bb-mint);
+  --color-sky: var(--bb-sky);
+  --color-danger: var(--bb-danger);
+
+  /* Turunan untuk teks aksen, permukaan, dan garis */
+  --color-ink-soft: var(--bb-ink-soft);
+  --color-line: var(--bb-line);
+  --color-paper-deep: var(--bb-paper-deep);
+  --color-coral-deep: var(--bb-coral-deep);
+  --color-coral-soft: var(--bb-coral-soft);
+  --color-mint-deep: var(--bb-mint-deep);
+  --color-mint-soft: var(--bb-mint-soft);
+  --color-danger-deep: var(--bb-danger-deep);
+  --color-field: var(--bb-field);
+  --color-hard: var(--bb-hard);
+  --color-on-accent: var(--bb-on-accent);
+
+  /* Pita kontras gelap yang tetap gelap di kedua tema */
+  --color-inverse: var(--bb-inverse);
+  --color-inverse-ink: var(--bb-inverse-ink);
+  --color-inverse-soft: var(--bb-inverse-soft);
+
+  /* Ruang kerja editor */
+  --color-ed-bg: var(--ed-bg);
+  --color-ed-panel: var(--ed-panel);
+  --color-ed-panel-2: var(--ed-panel-2);
+  --color-ed-stage: var(--ed-stage);
+  --color-ed-input: var(--ed-input);
+  --color-ed-text: var(--ed-text);
+  --color-ed-muted: var(--ed-muted);
+  --color-ed-muted-2: var(--ed-muted-2);
+  --color-ed-placeholder: var(--ed-placeholder);
+  --color-ed-line: var(--ed-line);
+  --color-ed-line-strong: var(--ed-line-strong);
+  --color-ed-fill: var(--ed-fill);
+  --color-ed-hover: var(--ed-hover);
+  --color-ed-accent: var(--ed-accent);
+  --color-ed-accent-line: var(--ed-accent-line);
+  --color-ed-on-accent: var(--ed-on-accent);
+  --color-ed-highlight: var(--ed-highlight);
+  --color-ed-focus: var(--ed-focus);
+  --color-ed-danger: var(--ed-danger);
+  --color-ed-danger-text: var(--ed-danger-text);
+  --color-ed-warn-text: var(--ed-warn-text);
+  --color-ed-warn-soft: var(--ed-warn-soft);
+}
+
+:root {
+  color-scheme: light;
+
+  --bb-ink: #1f1b2d;
+  --bb-ink-soft: #5e586f;
+  --bb-paper: #fff8f0;
+  --bb-surface: #ffffff;
+  --bb-paper-deep: #f3e8da;
+  --bb-line: #e8dccd;
+  --bb-field: #888096;
+  --bb-hard: #1f1b2d;
+  --bb-coral: #ff6b5e;
+  --bb-coral-deep: #c43a2b;
+  --bb-coral-soft: #ffe4df;
+  --bb-sun: #ffc857;
+  --bb-mint: #57c7a3;
+  --bb-mint-deep: #1e7a5e;
+  --bb-mint-soft: #dff5ec;
+  --bb-sky: #5ba8ff;
+  --bb-danger: #e5484d;
+  --bb-danger-deep: #b3261e;
+  --bb-on-accent: #1f1b2d;
+  --bb-inverse: #1f1b2d;
+  --bb-inverse-ink: #fff8f0;
+  --bb-inverse-soft: #ffb9ad;
+  --bb-dot: rgba(31, 27, 45, 0.07);
+  --bb-sticker-a: rgba(31, 27, 45, 0.12);
+  --bb-sticker-b: rgba(31, 27, 45, 0.25);
+
+  --ed-bg: #fbf4ea;
+  --ed-panel: #ffffff;
+  --ed-panel-2: #f6ecdf;
+  --ed-stage: #efe4d4;
+  --ed-input: #ffffff;
+  --ed-text: #1f1b2d;
+  --ed-muted: #665f77;
+  --ed-muted-2: #4c465d;
+  --ed-placeholder: #7c758c;
+  --ed-line: #e6dac9;
+  --ed-line-strong: #888096;
+  --ed-fill: rgba(31, 27, 45, 0.035);
+  --ed-hover: rgba(31, 27, 45, 0.07);
+  --ed-accent: #ff6b5e;
+  --ed-accent-line: #c43a2b;
+  --ed-on-accent: #1f1b2d;
+  --ed-highlight: #8a5a00;
+  --ed-focus: #1f1b2d;
+  --ed-danger: #d0262c;
+  --ed-danger-text: #b3261e;
+  --ed-warn-text: #7a4d00;
+  --ed-warn-soft: #fdf0d2;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bb-ink: #f8f1e8;
+  --bb-ink-soft: #bcb3ca;
+  --bb-paper: #131019;
+  --bb-surface: #1c1826;
+  --bb-paper-deep: #262133;
+  --bb-line: #353046;
+  --bb-field: #7f7894;
+  --bb-hard: #07050b;
+  --bb-coral: #ff7a6d;
+  --bb-coral-deep: #ff9d90;
+  --bb-coral-soft: #3b2227;
+  --bb-sun: #ffd166;
+  --bb-mint: #5fd0aa;
+  --bb-mint-deep: #7fe6c2;
+  --bb-mint-soft: #17342c;
+  --bb-sky: #6faeff;
+  --bb-danger: #ff7076;
+  --bb-danger-deep: #ffa1a4;
+  --bb-on-accent: #1f1b2d;
+  --bb-inverse: #262133;
+  --bb-inverse-ink: #f8f1e8;
+  --bb-inverse-soft: #ffb9ad;
+  --bb-dot: rgba(248, 241, 232, 0.08);
+  --bb-sticker-a: rgba(0, 0, 0, 0.5);
+  --bb-sticker-b: rgba(0, 0, 0, 0.6);
+
+  --ed-bg: #14111d;
+  --ed-panel: #1e1a2b;
+  --ed-panel-2: #272236;
+  --ed-stage: #0e0c15;
+  --ed-input: #14111d;
+  --ed-text: #fff8f0;
+  --ed-muted: #b7aecb;
+  --ed-muted-2: #d9d2e6;
+  --ed-placeholder: #8f86a3;
+  --ed-line: rgba(255, 248, 240, 0.12);
+  --ed-line-strong: #8a8793;
+  --ed-fill: rgba(255, 255, 255, 0.03);
+  --ed-hover: rgba(255, 255, 255, 0.1);
+  --ed-accent: #ff6b5e;
+  --ed-accent-line: #ff7a6e;
+  --ed-on-accent: #1f1b2d;
+  --ed-highlight: #ffc857;
+  --ed-focus: #ffc857;
+  --ed-danger: #e5484d;
+  --ed-danger-text: #ffb3b5;
+  --ed-warn-text: #ffe3a3;
+  --ed-warn-soft: rgba(255, 200, 87, 0.1);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
+    font-variation-settings:
+      'SOFT' 40,
+      'WONK' 1;
+  }
+
+  ::selection {
+    background: var(--color-coral-soft);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@utility container-page {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+}
+
+/* Kertas bergaris tipis untuk blok "tiket". */
+@utility ticket-rule {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 7px,
+    var(--color-line) 7px,
+    var(--color-line) 8px
+  );
+}
+
+/* Ruang kerja editor mengikuti tema situs lewat variabel --ed-*. */
+.editor-workspace {
+  background-color: var(--ed-bg);
+  color: var(--ed-text);
+}
+
+.editor-workspace :focus-visible {
+  outline-color: var(--ed-focus);
+}
+
+.editor-workspace ::selection {
+  background: var(--ed-accent);
+  color: var(--ed-on-accent);
+}

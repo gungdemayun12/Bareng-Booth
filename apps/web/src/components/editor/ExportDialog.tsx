@@ -1,0 +1,310 @@
+import { useEffect, useRef, useState } from 'react'
+import { Check, Download, X } from 'lucide-react'
+import { Button } from '../Button'
+import { downloadBlob } from '@/lib/image'
+import {
+  OUTPUT_LABELS,
+  generateExport,
+  type ExportFormat,
+  type ExportOptions,
+  type ExportOutput,
+} from '@/lib/editor/export'
+import { computeOutputScale } from '@/lib/editor/render'
+import { getBackdrop } from '@/lib/editor/photoBackdrop'
+import type { EditorDoc } from '@/lib/editor/types'
+
+interface ExportDialogProps {
+  open: boolean
+  onClose: () => void
+  doc: EditorDoc
+  photos: (string | null)[]
+  roomCode?: string | null
+}
+
+const OUTPUTS: ExportOutput[] = ['framed', 'plain', 'raw', 'zip']
+
+export function ExportDialog({ open, onClose, doc, photos, roomCode }: ExportDialogProps) {
+  const [output, setOutput] = useState<ExportOutput>('framed')
+  const [format, setFormat] = useState<ExportFormat>('png')
+  const [quality, setQuality] = useState(92)
+  const [scale, setScale] = useState<1 | 2>(1)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [result, setResult] = useState<{ names: string[]; notes: string[] } | null>(null)
+  const closeRef = useRef<HTMLButtonElement | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    setError(null)
+    setResult(null)
+    setBusy(false)
+    const timer = window.setTimeout(() => closeRef.current?.focus(), 30)
+    return () => window.clearTimeout(timer)
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !busy) {
+        event.preventDefault()
+        onClose()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [open, busy, onClose])
+
+  if (!open) return null
+
+  const photoCount = photos.filter(Boolean).length
+  const dims = computeOutputScale(doc.layoutId, scale)
+  const activeBackdrop = getBackdrop(doc.backdropId)
+  const showFormat = output === 'framed' || output === 'plain'
+  const showScale = output !== 'raw'
+
+  const handleExport = async (): Promise<void> => {
+    setBusy(true)
+    setError(null)
+    setResult(null)
+    try {
+      const options: ExportOptions = {
+        output,
+        format: output === 'zip' ? 'png' : format,
+        quality,
+        scale,
+        roomCode,
+      }
+      const generated = await generateExport(doc, photos, options)
+      for (const file of generated.files) {
+        downloadBlob(file.blob, file.name)
+        await new Promise((resolve) => window.setTimeout(resolve, 140))
+      }
+      setResult({ names: generated.files.map((file) => file.name), notes: generated.notes })
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Ekspor gagal. Coba lagi.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#0b0912]/65 p-0 sm:items-center sm:p-5"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !busy) onClose()
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="export-dialog-title"
+        className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-lg border-2 border-ink bg-surface p-5 shadow-sticker sm:rounded-lg sm:p-6"
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-coral-deep">
+              Ekspor
+            </p>
+            <h2
+              id="export-dialog-title"
+              className="mt-1 font-display text-2xl font-semibold text-ink"
+            >
+              Simpan hasil photobooth
+            </h2>
+          </div>
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={onClose}
+            disabled={busy}
+            aria-label="Tutup dialog ekspor"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-ink/50 text-ink transition-colors hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <X size={18} strokeWidth={1.5} aria-hidden="true" />
+          </button>
+        </div>
+
+        <fieldset className="mt-5">
+          <legend className="text-[13px] font-semibold text-ink">Jenis file</legend>
+          <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {OUTPUTS.map((option) => {
+              const active = output === option
+              const label = OUTPUT_LABELS[option]
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setOutput(option)
+                    setResult(null)
+                  }}
+                  className={`flex min-h-11 flex-col items-start gap-0.5 rounded-md border-2 px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                    active ? 'border-ink bg-coral-soft' : 'border-ink/50 bg-surface hover:bg-paper'
+                  }`}
+                >
+                  <span className="flex w-full items-center justify-between gap-2 text-sm font-semibold text-ink">
+                    {label.title}
+                    {active ? (
+                      <Check size={16} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />
+                    ) : null}
+                  </span>
+                  <span className="text-xs leading-relaxed text-ink-soft">{label.description}</span>
+                </button>
+              )
+            })}
+          </div>
+        </fieldset>
+
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          {showFormat ? (
+            <fieldset>
+              <legend className="text-[13px] font-semibold text-ink">Format gambar</legend>
+              <div className="mt-2 flex gap-2">
+                {(['png', 'jpg'] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    aria-pressed={format === option}
+                    onClick={() => {
+                      setFormat(option)
+                      setResult(null)
+                    }}
+                    className={`h-11 flex-1 rounded-md border-2 text-sm font-semibold uppercase transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                      format === option
+                        ? 'border-ink bg-coral-soft text-ink'
+                        : 'border-ink/50 bg-surface text-ink-soft hover:bg-paper hover:text-ink'
+                    }`}
+                  >
+                    {option}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          ) : (
+            <div className="rounded-md border border-line bg-paper px-3 py-2.5 text-xs leading-relaxed text-ink-soft">
+              {output === 'raw'
+                ? `${photoCount} file JPEG asli akan diunduh. Browser mungkin meminta izin unduhan ganda.`
+                : 'Paket ZIP selalu memakai PNG untuk hasil grid dan hiasan.'}
+            </div>
+          )}
+
+          {showScale ? (
+            <fieldset>
+              <legend className="text-[13px] font-semibold text-ink">Skala keluaran</legend>
+              <div className="mt-2 flex gap-2">
+                {([1, 2] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    aria-pressed={scale === option}
+                    onClick={() => {
+                      setScale(option)
+                      setResult(null)
+                    }}
+                    className={`h-11 flex-1 rounded-md border-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${
+                      scale === option
+                        ? 'border-ink bg-coral-soft text-ink'
+                        : 'border-ink/50 bg-surface text-ink-soft hover:bg-paper hover:text-ink'
+                    }`}
+                  >
+                    {option}x
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
+        </div>
+
+        {(showFormat && format === 'jpg') || output === 'zip' ? (
+          <div className="mt-4">
+            <label htmlFor="export-quality" className="text-[13px] font-semibold text-ink">
+              Kualitas JPEG: <span className="tabular-nums">{quality}</span>
+            </label>
+            <input
+              id="export-quality"
+              type="range"
+              min={80}
+              max={100}
+              step={1}
+              value={quality}
+              onChange={(event) => setQuality(Number(event.target.value))}
+              className="mt-2 h-11 w-full accent-coral"
+            />
+            <p className="text-xs text-ink-soft">
+              {output === 'zip'
+                ? 'Dipakai untuk foto mentah di dalam paket.'
+                : 'Berlaku untuk hasil grid dan hiasan berformat JPG.'}
+            </p>
+          </div>
+        ) : null}
+
+        {showScale ? (
+          <div className="mt-4 rounded-md border border-line bg-paper px-3.5 py-3 text-sm text-ink">
+            <p className="font-semibold">Perkiraan ukuran</p>
+            <p className="mt-0.5 text-ink-soft">
+              <span className="tabular-nums">
+                {dims.width} x {dims.height} px
+              </span>
+              {dims.clamped
+                ? ', dibatasi agar tidak melebihi 4096 px atau 16 megapiksel.'
+                : `, skala ${scale}x dari kanvas referensi.`}
+            </p>
+          </div>
+        ) : null}
+
+        {activeBackdrop ? (
+          <p className="mt-4 rounded-md border border-line bg-paper px-3.5 py-2.5 text-xs leading-relaxed text-ink-soft">
+            Latar pas foto {activeBackdrop.name} ikut diterapkan ke Grid polos, Hasil hiasan, dan
+            Paket ZIP. Foto mentah tetap memakai file asli.
+          </p>
+        ) : null}
+
+        {error ? (
+          <p
+            role="alert"
+            className="mt-4 rounded-md border border-danger/40 bg-danger/5 px-3.5 py-2.5 text-sm font-medium text-danger-deep"
+          >
+            {error}
+          </p>
+        ) : null}
+
+        {result ? (
+          <div
+            role="status"
+            className="mt-4 rounded-md border border-mint bg-mint-soft px-3.5 py-3 text-sm text-ink"
+          >
+            <p className="font-semibold">Unduhan dimulai</p>
+            <ul className="mt-1 space-y-0.5 text-xs text-ink-soft">
+              {result.names.map((name) => (
+                <li key={name} className="break-all">
+                  {name}
+                </li>
+              ))}
+            </ul>
+            {result.notes.map((note) => (
+              <p key={note} className="mt-1.5 text-xs text-ink-soft">
+                {note}
+              </p>
+            ))}
+          </div>
+        ) : null}
+
+        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button variant="ghost" onClick={onClose} disabled={busy}>
+            Tutup
+          </Button>
+          <Button onClick={handleExport} disabled={busy || photoCount === 0}>
+            <Download size={18} strokeWidth={1.5} aria-hidden="true" />
+            {busy ? 'Menyiapkan file...' : 'Unduh sekarang'}
+          </Button>
+        </div>
+        {photoCount === 0 ? (
+          <p className="mt-2 text-xs text-danger-deep">
+            Belum ada foto, jadi belum ada yang bisa diekspor.
+          </p>
+        ) : null}
+      </div>
+    </div>
+  )
+}

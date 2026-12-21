@@ -1,0 +1,23 @@
+# Header keamanan untuk aset statis (Cloudflare Workers Assets).
+# CSP mengikuti PRD NFR-SEC-02. Saat domain kustom & CDN sudah ada, tambahkan
+# `https://cdn.<domain>` ke img-src dan connect-src, dan `https://challenges.cloudflare.com`
+# ke script-src/frame-src bila Turnstile diaktifkan (Fase 5).
+# Catatan: `_headers` hanya berlaku untuk aset statis; header untuk respons `/api/*` diatur Worker.
+
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(self), microphone=(self), geolocation=(), payment=()
+  Cross-Origin-Opener-Policy: same-origin
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' ws: wss:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/mediapipe/*
+  Cache-Control: public, max-age=604800
+
+/models/*
+  Cache-Control: public, max-age=604800

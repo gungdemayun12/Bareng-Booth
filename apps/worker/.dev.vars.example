@@ -1,0 +1,19 @@
+# Salin file ini menjadi `.dev.vars` untuk pengembangan lokal.
+# Jangan pernah commit `.dev.vars`.
+
+# Wajib untuk produksi; di lokal boleh dikosongkan (ada fallback dev).
+PARTICIPANT_TOKEN_SECRET=dev-only-change-me-minimal-32-characters
+
+# Fase 2 (Auth) — isi jika ingin login Google / Better Auth aktif.
+BETTER_AUTH_SECRET=
+BETTER_AUTH_URL=http://localhost:5173
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+
+# Fase 4 (WebRTC)
+TURN_KEY_ID=
+TURN_KEY_API_TOKEN=
+TURN_CREDENTIAL_TTL=3600
+
+# Turnstile (opsional)
+TURNSTILE_SECRET_KEY=

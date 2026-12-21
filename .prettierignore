@@ -1,0 +1,12 @@
+node_modules
+dist
+pnpm-lock.yaml
+apps/web/dist
+apps/worker/.wrangler
+apps/worker/drizzle
+playwright-report
+test-results
+*.md
+
+apps/web/public/mediapipe
+apps/web/public/models

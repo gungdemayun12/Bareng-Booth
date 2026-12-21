@@ -1,0 +1,12 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# pnpm 12: izin eksplisit untuk paket yang punya install/postinstall script.
+allowBuilds:
+  esbuild: true
+  workerd: true
+  sharp: true
+  '@tailwindcss/oxide': true
+  lightningcss: true
+  better-sqlite3: true

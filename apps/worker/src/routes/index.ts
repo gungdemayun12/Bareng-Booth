@@ -1,0 +1,56 @@
+import { Hono } from 'hono'
+import type { HealthResponse } from '@barengbooth/shared'
+import type { Env } from '../env'
+import { WORKER_VERSION } from '../env'
+import { ok } from '../lib/errors'
+import { catalog } from './catalog'
+import { files } from './files'
+import { rooms } from './rooms'
+import { sessions } from './sessions'
+
+export const api = new Hono<{ Bindings: Env }>()
+
+api.get('/', (c) =>
+  ok(c, {
+    name: 'BarengBooth API',
+    version: WORKER_VERSION,
+    docs: 'Lihat PRD-Photobooth-Online.md §10',
+  }),
+)
+
+api.get('/health', async (c) => {
+  let d1: 'ok' | 'error' = 'ok'
+  try {
+    await c.env.DB.prepare('SELECT 1 AS ok').first()
+  } catch {
+    d1 = 'error'
+  }
+
+  const probe = async (bucket: R2Bucket): Promise<boolean> => {
+    try {
+      await bucket.head('__healthcheck__')
+      return true
+    } catch {
+      return false
+    }
+  }
+  const [r2Public, r2Private] = await Promise.all([
+    probe(c.env.BUCKET_PUBLIC),
+    probe(c.env.BUCKET_PRIVATE),
+  ])
+
+  const data: HealthResponse = {
+    status: d1 === 'ok' ? 'ok' : 'error',
+    name: 'BarengBooth API',
+    version: WORKER_VERSION,
+    env: c.env.APP_ENV ?? 'development',
+    time: Date.now(),
+    services: { d1, r2Public, r2Private },
+  }
+  return ok(c, data, d1 === 'ok' ? 200 : 503)
+})
+
+api.route('/catalog', catalog)
+api.route('/rooms', rooms)
+api.route('/sessions', sessions)
+api.route('/files', files)

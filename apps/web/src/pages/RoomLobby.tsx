@@ -1,0 +1,1024 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import {
+  ArrowRight,
+  Camera,
+  CameraOff,
+  Check,
+  Copy,
+  LogOut,
+  MessageCircle,
+  RefreshCw,
+  TriangleAlert,
+  Wifi,
+} from 'lucide-react'
+import {
+  COMPOSITION_MODES,
+  LIMITS,
+  LAYOUTS,
+  getLayoutById,
+  isLayoutId,
+  type CompositionMode,
+  type RoomConfig,
+  type RoomConfigUpdate,
+  type SessionPhotoDto,
+} from '@barengbooth/shared'
+import { ApiClientError, getSession } from '@/lib/api'
+import { Button, buttonStyles } from '@/components/Button'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { SelectField } from '@/components/Field'
+import { Card, PageHeader } from '@/components/Section'
+import { RoomBooth } from '@/components/room/RoomBooth'
+import { RoomResults } from '@/components/room/RoomResults'
+import {
+  BACKGROUNDS,
+  BACKGROUND_MAP,
+  BORDERS,
+  FILTER_LIST,
+  TEMPLATES,
+  getTemplate,
+  isTemplateCompatible,
+} from '@/lib/editor/catalog'
+import { cn } from '@/lib/cn'
+import { roomShareUrl } from '@/lib/roomCode'
+import { usePageTitle } from '@/lib/usePageTitle'
+import { useRoomSocket, type RoomConnectionStatus } from '@/lib/useRoomSocket'
+import { useCamera } from '@/lib/useCamera'
+import { useRoomSession, useRoomSessions } from '@/stores/roomSessions'
+
+const STATUS_LABEL: Record<RoomConnectionStatus, string> = {
+  idle: 'menunggu',
+  connecting: 'menyambung',
+  open: 'tersambung',
+  reconnecting: 'menyambung ulang',
+  closed: 'terputus',
+}
+
+const STATUS_TONE: Record<RoomConnectionStatus, string> = {
+  idle: 'bg-ink/10 text-ink-soft',
+  connecting: 'bg-paper-deep text-ink-soft',
+  open: 'bg-mint-soft text-mint-deep',
+  reconnecting: 'bg-paper-deep text-ink-soft',
+  closed: 'bg-coral-soft text-coral-deep',
+}
+
+const COMPOSITION_LABEL: Record<CompositionMode, string> = {
+  split: 'Panel kiri dan kanan',
+  individual: 'Strip terpisah per orang',
+}
+
+function isCompositionMode(value: string): value is CompositionMode {
+  return (COMPOSITION_MODES as readonly string[]).includes(value)
+}
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).slice(0, 2)
+  const letters = parts.map((part) => part.charAt(0)).join('')
+  return (letters || '?').toUpperCase()
+}
+
+interface RestoredResult {
+  sessionId: string
+  config: RoomConfig
+  photos: SessionPhotoDto[]
+}
+
+function LobbyCameraCheck({ className }: { className?: string }) {
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const camera = useCamera(videoRef)
+  const startCamera = camera.start
+
+  useEffect(() => {
+    void startCamera()
+  }, [startCamera])
+
+  const live = camera.status === 'live'
+
+  return (
+    <Card className={className}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight text-ink">Kamera kamu</h2>
+          <p className="mt-0.5 text-[13px] text-ink-soft">
+            Cek dulu sebelum sesi dimulai supaya jepretan tidak terlewat.
+          </p>
+        </div>
+        <span
+          className={cn(
+            'rounded-full px-2.5 py-1 text-[11px] font-semibold',
+            live ? 'bg-mint-soft text-mint-deep' : 'bg-paper-deep text-ink-soft',
+          )}
+        >
+          {live ? 'kamera aktif' : camera.status === 'starting' ? 'menyala...' : 'belum aktif'}
+        </span>
+      </div>
+      <div className="relative mt-3 h-[150px] w-full overflow-hidden rounded-md border border-line bg-[#1f1b2d] sm:h-auto sm:aspect-video sm:min-h-[260px]">
+        <video
+          ref={videoRef}
+          playsInline
+          muted
+          aria-label="Pratinjau kamera kamu di lobby"
+          className={cn(
+            'h-full w-full scale-x-[-1] object-cover transition-opacity duration-200 motion-reduce:transition-none',
+            live ? 'opacity-100' : 'opacity-0',
+          )}
+        />
+        {!live ? (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-5 text-center text-[#fff8f0]">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full border border-[#fff8f0]/25">
+              {camera.status === 'starting' ? (
+                <Camera size={20} strokeWidth={1.5} aria-hidden="true" />
+              ) : (
+                <CameraOff size={20} strokeWidth={1.5} aria-hidden="true" />
+              )}
+            </span>
+            <p className="max-w-[40ch] text-[13px] leading-relaxed text-[#fff8f0]/80">
+              {camera.message ??
+                'Kamera belum menyala. Izinkan akses kamera agar bisa menjepret saat sesi berjalan.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => void camera.start()}
+              disabled={camera.status === 'starting'}
+              className="inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md border-2 border-[#fff8f0]/45 bg-transparent px-4 text-[13px] font-semibold text-[#fff8f0] transition-colors hover:border-[#fff8f0]/75 hover:bg-[#fff8f0]/10 disabled:cursor-not-allowed disabled:opacity-55"
+            >
+              <RefreshCw size={15} strokeWidth={1.5} aria-hidden="true" />
+              {camera.status === 'starting' ? 'Menyiapkan...' : 'Coba nyalakan kamera'}
+            </button>
+          </div>
+        ) : null}
+      </div>
+      {live && camera.devices.length > 1 ? (
+        <div className="mt-3">
+          <SelectField
+            label="Pilih kamera"
+            value={camera.deviceId ?? ''}
+            options={camera.devices.map((device, index) => ({
+              value: device.deviceId,
+              label: device.label || `Kamera ${index + 1}`,
+            }))}
+            onChange={(value) => {
+              if (value) void camera.selectDevice(value)
+            }}
+          />
+        </div>
+      ) : null}
+    </Card>
+  )
+}
+
+export function RoomLobby() {
+  const { code = '' } = useParams<{ code: string }>()
+  const navigate = useNavigate()
+  const entry = useRoomSession(code)
+  const removeSession = useRoomSessions((state) => state.remove)
+
+  const {
+    status,
+    snapshot,
+    error,
+    closedReason,
+    send,
+    clearError,
+    getServerNow,
+    scheduled,
+    shotStatuses,
+    complete,
+    sessionNotice,
+    clearSessionNotice,
+  } = useRoomSocket(entry ? code : null, entry?.participantToken ?? null)
+
+  const [copied, setCopied] = useState(false)
+  const [copyError, setCopyError] = useState<string | null>(null)
+  const [localError, setLocalError] = useState<string | null>(null)
+  const [confirmForce, setConfirmForce] = useState(false)
+  const [restored, setRestored] = useState<RestoredResult | null>(null)
+  const [recoverTick, setRecoverTick] = useState(0)
+  const [starting, setStarting] = useState(false)
+  const [pendingReady, setPendingReady] = useState<boolean | null>(null)
+
+  const lastSessionStorageKey = `barengbooth.room.lastSession.${code}`
+  const lastSessionIdRef = useRef<string | null>(null)
+  const recoveringRef = useRef<string | null>(null)
+  const recoverTimerRef = useRef<number | undefined>(undefined)
+  const initializedRef = useRef(false)
+
+  usePageTitle(snapshot ? `Room ${snapshot.room.code}` : `Room ${code}`)
+
+  const viewKey = scheduled
+    ? `booth:${scheduled.sessionId}`
+    : complete
+      ? `results:${complete.sessionId}`
+      : restored
+        ? `results:${restored.sessionId}`
+        : closedReason
+          ? `closed:${closedReason}`
+          : 'lobby'
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [viewKey])
+
+  useEffect(() => {
+    if (initializedRef.current) return
+    initializedRef.current = true
+    try {
+      lastSessionIdRef.current = window.sessionStorage.getItem(lastSessionStorageKey)
+    } catch {
+      lastSessionIdRef.current = null
+    }
+  }, [lastSessionStorageKey])
+
+  useEffect(() => {
+    return () => window.clearTimeout(recoverTimerRef.current)
+  }, [])
+
+  useEffect(() => {
+    if (!starting) return
+    const timer = window.setTimeout(() => setStarting(false), 2500)
+    return () => window.clearTimeout(timer)
+  }, [starting, error, sessionNotice])
+
+  // Tandai siap langsung di UI agar klik "Mulai sesi" sesudahnya tidak memicu dialog konfirmasi palsu.
+  useEffect(() => {
+    if (pendingReady === null) return
+    if ((snapshot?.self?.ready ?? false) === pendingReady) {
+      setPendingReady(null)
+      return
+    }
+    const timer = window.setTimeout(() => setPendingReady(null), 3000)
+    return () => window.clearTimeout(timer)
+  }, [pendingReady, snapshot?.self?.ready])
+
+  // Ingat sesi terakhir agar hasil tetap bisa dipulihkan setelah muat ulang.
+  useEffect(() => {
+    if (scheduled) {
+      lastSessionIdRef.current = scheduled.sessionId
+      window.sessionStorage.setItem(lastSessionStorageKey, scheduled.sessionId)
+      setRestored(null)
+      return
+    }
+    if (complete) {
+      lastSessionIdRef.current = complete.sessionId
+      window.sessionStorage.setItem(lastSessionStorageKey, complete.sessionId)
+      setRestored(null)
+    }
+  }, [scheduled, complete, lastSessionStorageKey])
+
+  // Pulihkan hasil sesi yang selesai saat halaman dimuat ulang atau koneksi putus.
+  useEffect(() => {
+    if (!entry) return
+    if (status !== 'open' || !snapshot) return
+    if (scheduled || complete) return
+    const lastId = lastSessionIdRef.current
+    if (!lastId || recoveringRef.current === lastId) return
+    recoveringRef.current = lastId
+    let cancelled = false
+    void (async () => {
+      try {
+        const detail = await getSession(lastId, entry.participantToken)
+        if (cancelled) return
+        if (detail.status === 'completed' && detail.photos.length > 0) {
+          setRestored({
+            sessionId: detail.sessionId,
+            config: detail.config,
+            photos: detail.photos,
+          })
+          return
+        }
+        if (detail.status === 'capturing') {
+          recoveringRef.current = null
+          recoverTimerRef.current = window.setTimeout(() => setRecoverTick((v) => v + 1), 1800)
+          return
+        }
+        lastSessionIdRef.current = null
+        window.sessionStorage.removeItem(lastSessionStorageKey)
+      } catch (caught) {
+        if (cancelled) return
+        recoveringRef.current = null
+        if (
+          caught instanceof ApiClientError &&
+          (caught.code === 'SESSION_NOT_FOUND' ||
+            caught.code === 'FORBIDDEN' ||
+            caught.code === 'INVALID_TOKEN')
+        ) {
+          lastSessionIdRef.current = null
+          window.sessionStorage.removeItem(lastSessionStorageKey)
+        }
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [entry, status, snapshot, scheduled, complete, recoverTick, lastSessionStorageKey])
+
+  const leaveRoom = () => {
+    send('leave', {})
+    removeSession(code)
+    navigate('/')
+  }
+
+  const copyLink = async () => {
+    setCopyError(null)
+    const url = roomShareUrl(code, entry?.shareUrl)
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2200)
+    } catch {
+      setCopyError(`Salin manual: ${url}`)
+    }
+  }
+
+  const self = snapshot?.self
+  const selfReady = pendingReady ?? self?.ready ?? false
+  const isHost = self?.role === 'host'
+  const participants = snapshot?.participants ?? []
+  const onlineParticipants = participants.filter((participant) => participant.online)
+  const onlineCount = onlineParticipants.length
+  const allReady =
+    onlineCount >= 2 &&
+    onlineParticipants.every((participant) =>
+      participant.key === self?.key ? selfReady : participant.ready,
+    )
+  const config = snapshot?.config
+  const shareUrl = roomShareUrl(code, entry?.shareUrl)
+  const waText = `Ayo foto bareng di BarengBooth. Buka ${shareUrl} atau masukkan kode room ${code}.`
+  const waHref = `https://wa.me/?text=${encodeURIComponent(waText)}`
+
+  if (!entry) {
+    return (
+      <>
+        <PageHeader
+          eyebrow={`Room ${code}`}
+          title="Kamu belum punya sesi di room ini"
+          description="Sesi peserta disimpan di tab browser. Kalau tab ditutup atau halaman dimuat ulang di perangkat lain, kamu perlu bergabung lagi dengan kode yang sama."
+        >
+          <div className="mt-2 flex flex-wrap gap-3">
+            <Link to={`/ruang/gabung/${code}`} className={buttonStyles('primary', 'md')}>
+              Gabung room {code}
+              <ArrowRight size={16} strokeWidth={1.5} aria-hidden="true" />
+            </Link>
+            <Link to="/ruang/gabung" className={buttonStyles('ghost', 'md')}>
+              Pakai kode lain
+            </Link>
+          </div>
+        </PageHeader>
+      </>
+    )
+  }
+
+  if (closedReason) {
+    return (
+      <>
+        <PageHeader
+          eyebrow={`Room ${code}`}
+          title="Room ini sudah selesai"
+          description={closedReason}
+        >
+          <div className="mt-2 flex flex-wrap gap-3">
+            <Button
+              onClick={() => {
+                removeSession(code)
+                navigate('/')
+              }}
+            >
+              Kembali ke beranda
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                removeSession(code)
+                navigate('/ruang/gabung')
+              }}
+            >
+              Gabung room lain
+            </Button>
+          </div>
+        </PageHeader>
+      </>
+    )
+  }
+
+  if (scheduled && self && snapshot) {
+    return (
+      <RoomBooth
+        key={scheduled.sessionId}
+        code={code}
+        token={entry.participantToken}
+        selfKey={self.key}
+        participants={participants}
+        session={scheduled}
+        shotStatuses={shotStatuses}
+        getServerNow={getServerNow}
+        isHost={isHost}
+        onCancelSession={() => {
+          const sent = send('session.cancel', {})
+          if (!sent) {
+            setLocalError('Koneksi room terputus. Tunggu tersambung lagi untuk membatalkan sesi.')
+          }
+        }}
+      />
+    )
+  }
+
+  const completedView = complete ?? restored
+  if (completedView && self) {
+    return (
+      <RoomResults
+        key={completedView.sessionId}
+        code={code}
+        token={entry.participantToken}
+        selfKey={self.key}
+        participants={participants}
+        sessionId={completedView.sessionId}
+        config={completedView.config}
+        photos={completedView.photos}
+        isHost={isHost}
+        onRetake={() => send('session.retake', {})}
+        onEndRoom={() => send('room.end', {})}
+      />
+    )
+  }
+
+  const showBanner = error ?? localError
+  const dimmed = !isHost
+  const compatibleTemplates = config
+    ? TEMPLATES.filter((template) => isTemplateCompatible(template, config.layoutId))
+    : []
+  const hasKnownBackground = config ? Boolean(BACKGROUND_MAP[config.backgroundId]) : true
+
+  const updateConfig = (patch: RoomConfigUpdate) => {
+    setLocalError(null)
+    const sent = send('config.update', { config: patch })
+    if (!sent) setLocalError('Koneksi room terputus. Perubahan belum terkirim, coba lagi.')
+  }
+
+  const notReadyNames = onlineParticipants
+    .filter((participant) => !participant.ready)
+    .map((participant) => participant.displayName)
+
+  const requestStart = () => {
+    setLocalError(null)
+    if (!isHost) return
+    if (onlineCount < 2) return
+    if (allReady) {
+      setStarting(true)
+      const sent = send('session.start', { force: false })
+      if (!sent) {
+        setStarting(false)
+        setLocalError('Koneksi room terputus. Tunggu tersambung lagi untuk memulai sesi.')
+      }
+      return
+    }
+    setConfirmForce(true)
+  }
+
+  return (
+    <>
+      <PageHeader
+        eyebrow={`Room ${code}`}
+        title={snapshot?.room.name ?? 'Bilik foto berdua'}
+        description={
+          snapshot
+            ? `${onlineCount} dari ${snapshot.room.maxParticipants} peserta online`
+            : 'Menyiapkan room...'
+        }
+        aside={
+          <span
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold',
+              STATUS_TONE[status],
+            )}
+          >
+            <Wifi size={14} strokeWidth={1.5} aria-hidden="true" />
+            {STATUS_LABEL[status]}
+          </span>
+        }
+      />
+
+      <div className="container-page py-6 sm:py-10">
+        {sessionNotice ? (
+          <div
+            role="status"
+            className="mt-5 flex items-start justify-between gap-4 rounded-sm border border-sun/60 bg-sun/25 px-3.5 py-3 text-[13px] text-ink"
+          >
+            <span className="flex items-start gap-2">
+              <TriangleAlert
+                size={16}
+                strokeWidth={1.5}
+                aria-hidden="true"
+                className="mt-0.5 shrink-0"
+              />
+              {sessionNotice}
+            </span>
+            <button
+              type="button"
+              onClick={clearSessionNotice}
+              className="shrink-0 text-[12px] font-semibold underline underline-offset-2"
+            >
+              Tutup
+            </button>
+          </div>
+        ) : null}
+
+        {showBanner ? (
+          <div
+            role="alert"
+            className="mt-5 flex items-start justify-between gap-4 rounded-sm border border-coral/40 bg-coral-soft/50 px-3.5 py-3 text-[13px] text-coral-deep"
+          >
+            <span className="flex items-start gap-2">
+              <TriangleAlert
+                size={16}
+                strokeWidth={1.5}
+                aria-hidden="true"
+                className="mt-0.5 shrink-0"
+              />
+              {showBanner}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                clearError()
+                setLocalError(null)
+              }}
+              className="shrink-0 text-[12px] font-semibold underline underline-offset-2"
+            >
+              Tutup
+            </button>
+          </div>
+        ) : null}
+
+        <div className="mt-6 flex flex-col gap-6 lg:grid lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
+          <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
+            <Card className={`${isHost ? 'order-4' : 'order-3'} lg:order-3`}>
+              <div className="flex items-center justify-between gap-4">
+                <h2 className="text-lg font-semibold tracking-tight text-ink">Peserta</h2>
+                <span className="text-[12px] text-ink-soft">
+                  {onlineCount} dari {snapshot?.room.maxParticipants ?? 2} kursi terisi
+                </span>
+              </div>
+
+              {participants.length === 0 ? (
+                <p className="mt-3 text-[14px] text-ink-soft" role="status">
+                  Menunggu data peserta dari room...
+                </p>
+              ) : (
+                <ul className="mt-4 flex flex-col gap-2">
+                  {participants.map((participant) => {
+                    const isSelf = participant.key === self?.key
+                    const ready = isSelf ? selfReady : participant.ready
+                    return (
+                      <li
+                        key={participant.key}
+                        className="flex items-center gap-3 rounded-md border border-line bg-paper px-3 py-3"
+                      >
+                        <span
+                          className={cn(
+                            'flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-semibold',
+                            participant.role === 'host'
+                              ? 'bg-ink text-paper'
+                              : 'bg-coral-soft text-coral-deep',
+                          )}
+                        >
+                          {initials(participant.displayName)}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[14px] font-semibold text-ink">
+                            {participant.displayName}
+                            {isSelf ? (
+                              <span className="ml-1.5 text-[11px] font-medium text-ink-soft">
+                                (kamu)
+                              </span>
+                            ) : null}
+                          </p>
+                          <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-ink-soft">
+                            <span
+                              className={cn(
+                                'h-1.5 w-1.5 rounded-full',
+                                participant.online ? 'bg-mint' : 'bg-ink/25',
+                              )}
+                            />
+                            {participant.online
+                              ? ready
+                                ? 'online, siap'
+                                : 'online, belum siap'
+                              : 'offline'}
+                            <span aria-hidden="true">·</span>
+                            {participant.role === 'host' ? 'host' : 'tamu'}
+                          </p>
+                        </div>
+                        {participant.online && ready ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-mint-soft px-2.5 py-1 text-[11px] font-semibold text-mint-deep">
+                            <Check size={12} strokeWidth={1.5} aria-hidden="true" />
+                            siap
+                          </span>
+                        ) : null}
+                        {isHost && !isSelf ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              const sent = send('participant.kick', { key: participant.key })
+                              if (!sent) {
+                                setLocalError('Koneksi room terputus. Coba lagi sebentar.')
+                              }
+                            }}
+                          >
+                            Keluarkan
+                          </Button>
+                        ) : null}
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+
+              {participants.length < (snapshot?.room.maxParticipants ?? 2) ? (
+                <div className="mt-4 rounded-sm border border-dashed border-line bg-paper-deep/30 px-3.5 py-3 text-[13px] leading-relaxed text-ink-soft">
+                  Masih ada kursi kosong. Bagikan kode{' '}
+                  <span className="font-semibold tracking-[0.16em] text-ink">{code}</span>, lalu
+                  tunggu pasanganmu muncul di daftar ini.
+                </div>
+              ) : null}
+            </Card>
+
+            <LobbyCameraCheck className={isHost ? 'order-2' : 'order-1'} lg:order-2 />
+
+            <Card className={`${isHost ? 'order-3' : 'order-2'} lg:order-1`}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-semibold tracking-tight text-ink">Sesi foto</h2>
+                  <p className="mt-1 text-[13px] text-ink-soft">
+                    Hitung mundur berjalan serentak di semua peserta yang online.
+                  </p>
+                </div>
+                <span
+                  className={cn(
+                    'rounded-full px-2.5 py-1 text-[11px] font-semibold',
+                    allReady
+                      ? 'bg-mint-soft text-mint-deep'
+                      : onlineCount >= 2
+                        ? 'bg-sun/30 text-ink'
+                        : 'bg-paper-deep text-ink-soft',
+                  )}
+                >
+                  {allReady
+                    ? 'siap dimulai'
+                    : onlineCount >= 2
+                      ? 'menunggu semua siap'
+                      : 'menunggu pasangan'}
+                </span>
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <Button
+                  variant={selfReady ? 'secondary' : 'primary'}
+                  size="lg"
+                  onClick={() => {
+                    const next = !selfReady
+                    setPendingReady(next)
+                    const sent = send('ready.set', { ready: next })
+                    if (!sent) {
+                      setPendingReady(null)
+                      setLocalError('Koneksi room terputus. Coba lagi sebentar.')
+                    }
+                  }}
+                  disabled={!self?.online}
+                >
+                  {selfReady ? 'Batalkan siap' : 'Saya siap'}
+                </Button>
+                {isHost ? (
+                  <Button size="lg" onClick={requestStart} disabled={onlineCount < 2 || starting}>
+                    {starting ? 'Memulai...' : 'Mulai sesi'}
+                  </Button>
+                ) : null}
+              </div>
+
+              <p className="mt-3 text-[12px] leading-relaxed text-ink-soft">
+                {selfReady
+                  ? isHost
+                    ? onlineCount < 2
+                      ? 'Kamu sudah siap. Tunggu pasanganmu bergabung, lalu mulai sesi.'
+                      : allReady
+                        ? 'Semua peserta sudah siap. Klik mulai sesi untuk menjalankan hitung mundur serempak.'
+                        : 'Kamu sudah siap. Kamu bisa menunggu yang lain siap atau tetap mulai lebih awal.'
+                    : 'Kamu sudah siap. Tunggu host memulai sesi; halaman akan berpindah otomatis ke kamera.'
+                  : isHost
+                    ? 'Tandai siap setelah kamera menyala, lalu mulai sesi saat pasanganmu sudah masuk.'
+                    : 'Tandai siap setelah kamera menyala. Host yang akan menekan tombol mulai.'}
+              </p>
+
+              {config ? (
+                <dl className="mt-4 grid grid-cols-2 gap-3 border-y border-dashed border-line py-4 text-[13px] sm:grid-cols-3">
+                  <div>
+                    <dt className="text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+                      Layout
+                    </dt>
+                    <dd className="mt-1 font-semibold text-ink">
+                      {getLayoutById(config.layoutId).name}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+                      Jepretan
+                    </dt>
+                    <dd className="mt-1 font-semibold text-ink">{config.shotsCount} foto</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+                      Komposisi
+                    </dt>
+                    <dd className="mt-1 font-semibold text-ink">
+                      {COMPOSITION_LABEL[config.compositionMode]}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+                      Hitung mundur
+                    </dt>
+                    <dd className="mt-1 font-semibold text-ink">{config.countdownSeconds} detik</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] uppercase tracking-[0.14em] text-ink-soft">Jeda</dt>
+                    <dd className="mt-1 font-semibold text-ink">{config.intervalSeconds} detik</dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+                      Filter
+                    </dt>
+                    <dd className="mt-1 font-semibold text-ink">
+                      {FILTER_LIST.find((preset) => preset.id === config.filterId)?.label ??
+                        config.filterId}
+                    </dd>
+                  </div>
+                </dl>
+              ) : (
+                <p className="mt-4 text-[13px] text-ink-soft" role="status">
+                  Menunggu konfigurasi dari room...
+                </p>
+              )}
+            </Card>
+          </div>
+
+          <aside className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-6">
+            <Card className={`${isHost ? 'order-1' : 'order-4'} lg:order-1`}>
+              <p className="text-[13px] font-semibold text-ink">
+                {isHost ? 'Bagikan kode room' : 'Kode room'}
+              </p>
+              <div className="mt-3 rounded-md border border-dashed border-ink/20 bg-paper-deep/35 p-4">
+                <p className="font-display text-[2.1rem] leading-none tracking-[0.2em] text-ink">
+                  {code}
+                </p>
+                {isHost ? (
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Button variant="secondary" size="sm" onClick={() => void copyLink()}>
+                      {copied ? (
+                        <>
+                          <Check size={15} strokeWidth={1.5} aria-hidden="true" />
+                          Tersalin
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={15} strokeWidth={1.5} aria-hidden="true" />
+                          Salin tautan
+                        </>
+                      )}
+                    </Button>
+                    <a
+                      href={waHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={buttonStyles('secondary', 'sm')}
+                    >
+                      <MessageCircle size={15} strokeWidth={1.5} aria-hidden="true" />
+                      Bagikan ke WhatsApp
+                    </a>
+                  </div>
+                ) : null}
+              </div>
+              <p className="mt-3 text-[13px] leading-relaxed text-ink-soft">
+                {isHost
+                  ? 'Kirim kode atau tautan ini ke pasanganmu. Dia cukup membuka tautannya, menulis nama panggilan, lalu klik siap.'
+                  : 'Kamu sudah terhubung ke room ini lewat kode di atas. Tunggu host memulai sesi saat semua peserta sudah siap.'}
+              </p>
+              {copyError ? (
+                <p className="mt-2 break-all text-[12px] text-ink-soft">{copyError}</p>
+              ) : null}
+              <div className="mt-3">
+                <Button variant="ghost" size="sm" onClick={leaveRoom}>
+                  <LogOut size={15} strokeWidth={1.5} aria-hidden="true" />
+                  Keluar dari room
+                </Button>
+              </div>
+            </Card>
+
+            <Card className="order-5 lg:order-2">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-[15px] font-semibold text-ink">Pengaturan room</h2>
+                <span className="text-[11px] font-medium text-ink-soft">
+                  {isHost ? 'khusus host' : 'hanya bisa diubah host'}
+                </span>
+              </div>
+
+              {config ? (
+                <div className="mt-4 flex flex-col gap-4">
+                  <SelectField
+                    label="Layout"
+                    value={config.layoutId}
+                    disabled={dimmed}
+                    options={LAYOUTS.map((layout) => ({
+                      value: layout.id,
+                      label: `${layout.name} · ${layout.cells} foto`,
+                    }))}
+                    onChange={(value) => {
+                      if (!isLayoutId(value)) return
+                      const currentTemplate = getTemplate(config.templateId)
+                      const keepTemplate =
+                        currentTemplate !== null &&
+                        isTemplateCompatible(currentTemplate, value) &&
+                        compatibleTemplates.some(
+                          (template) =>
+                            template.id === currentTemplate.id &&
+                            isTemplateCompatible(template, value),
+                        )
+                      updateConfig({
+                        layoutId: value,
+                        shotsCount: getLayoutById(value).cells,
+                        ...(keepTemplate ? {} : { templateId: null }),
+                      })
+                    }}
+                  />
+                  <SelectField
+                    label="Komposisi"
+                    value={config.compositionMode}
+                    disabled={dimmed}
+                    hint={
+                      config.compositionMode === 'split'
+                        ? 'Setiap sel dibagi dua panel: kamu di satu sisi, pasanganmu di sisi lain.'
+                        : 'Tiap orang mendapat strip sendiri, ditambah satu file gabungan grid.'
+                    }
+                    options={COMPOSITION_MODES.map((mode) => ({
+                      value: mode,
+                      label: COMPOSITION_LABEL[mode],
+                    }))}
+                    onChange={(value) => {
+                      if (!isCompositionMode(value)) return
+                      updateConfig({ compositionMode: value })
+                    }}
+                  />
+                  <SelectField
+                    label="Template"
+                    value={config.templateId ?? ''}
+                    disabled={dimmed}
+                    hint="Template hanya muncul bila cocok dengan layout yang dipilih."
+                    options={[
+                      { value: '', label: 'Tanpa template' },
+                      ...compatibleTemplates.map((template) => ({
+                        value: template.id,
+                        label: template.name,
+                      })),
+                    ]}
+                    onChange={(value) => updateConfig({ templateId: value || null })}
+                  />
+                  <SelectField
+                    label="Latar"
+                    value={config.backgroundId}
+                    disabled={dimmed}
+                    options={[
+                      ...(hasKnownBackground
+                        ? []
+                        : [{ value: config.backgroundId, label: config.backgroundId }]),
+                      ...BACKGROUNDS.map((background) => ({
+                        value: background.id,
+                        label: background.name,
+                      })),
+                    ]}
+                    onChange={(value) => updateConfig({ backgroundId: value })}
+                  />
+                  <SelectField
+                    label="Bingkai"
+                    value={config.borderId ?? ''}
+                    disabled={dimmed}
+                    options={[
+                      { value: '', label: 'Tanpa bingkai' },
+                      ...BORDERS.map((border) => ({
+                        value: border.id,
+                        label: border.name,
+                      })),
+                    ]}
+                    onChange={(value) => updateConfig({ borderId: value || null })}
+                  />
+                  <div className="grid grid-cols-2 gap-3">
+                    <SelectField
+                      label="Hitung mundur"
+                      value={String(config.countdownSeconds)}
+                      disabled={dimmed}
+                      options={Array.from({ length: LIMITS.COUNTDOWN_MAX }, (_, index) => ({
+                        value: String(index + 1),
+                        label: `${index + 1} detik`,
+                      }))}
+                      onChange={(value) => updateConfig({ countdownSeconds: Number(value) })}
+                    />
+                    <SelectField
+                      label="Jeda"
+                      value={String(config.intervalSeconds)}
+                      disabled={dimmed}
+                      options={Array.from({ length: LIMITS.INTERVAL_MAX }, (_, index) => ({
+                        value: String(index + 1),
+                        label: `${index + 1} detik`,
+                      }))}
+                      onChange={(value) => updateConfig({ intervalSeconds: Number(value) })}
+                    />
+                  </div>
+                  <SelectField
+                    label="Filter"
+                    value={config.filterId}
+                    disabled={dimmed}
+                    options={FILTER_LIST.map((preset) => ({
+                      value: preset.id,
+                      label: preset.label,
+                    }))}
+                    onChange={(value) =>
+                      updateConfig({ filterId: value as RoomConfigUpdate['filterId'] })
+                    }
+                  />
+                  <label className="flex min-h-11 items-center gap-2.5 text-[13px] text-ink">
+                    <input
+                      type="checkbox"
+                      checked={config.mirror}
+                      disabled={dimmed}
+                      onChange={(event) => updateConfig({ mirror: event.target.checked })}
+                      className="h-5 w-5 rounded-[4px] border-line accent-coral"
+                    />
+                    <span>
+                      Pratinjau cermin
+                      <span className="block text-[12px] text-ink-soft">
+                        Membalik kamera seperti kaca saat menjepret.
+                      </span>
+                    </span>
+                  </label>
+                  <p className="text-[12px] leading-relaxed text-ink-soft">
+                    {isHost
+                      ? 'Perubahan langsung tersiar ke peserta lain.'
+                      : 'Perubahan dari host langsung terlihat di halaman ini.'}
+                  </p>
+                </div>
+              ) : (
+                <p className="mt-3 text-[13px] text-ink-soft" role="status">
+                  Menunggu konfigurasi dari room...
+                </p>
+              )}
+            </Card>
+
+            {isHost ? (
+              <div className="order-6 rounded-lg border border-coral/30 bg-coral-soft/25 p-5 lg:order-3">
+                <h2 className="text-[15px] font-semibold text-coral-deep">Zona host</h2>
+                <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">
+                  Menutup room akan mengakhiri sesi untuk semua peserta. Kode tidak bisa dipakai
+                  lagi.
+                </p>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  className="mt-3"
+                  onClick={() => {
+                    const sent = send('room.end', {})
+                    if (!sent) setLocalError('Koneksi room terputus. Coba lagi sebentar.')
+                  }}
+                >
+                  Akhiri room
+                </Button>
+                <p className="mt-2 text-[12px] leading-relaxed text-ink-soft">
+                  Klik sekali untuk menutup. Peserta akan langsung melihat pemberitahuan room
+                  selesai.
+                </p>
+              </div>
+            ) : null}
+          </aside>
+        </div>
+
+        <ConfirmDialog
+          open={confirmForce}
+          title="Belum semua peserta siap"
+          description={`${
+            notReadyNames.length > 0 ? notReadyNames.join(', ') : 'Ada peserta'
+          } belum menandai siap. Kamu tetap bisa memulai sekarang; hitung mundur berjalan untuk semua peserta yang online.`}
+          confirmLabel="Mulai sekarang"
+          cancelLabel="Tunggu dulu"
+          tone="primary"
+          onCancel={() => setConfirmForce(false)}
+          onConfirm={() => {
+            setConfirmForce(false)
+            setStarting(true)
+            const sent = send('session.start', { force: true })
+            if (!sent) {
+              setStarting(false)
+              setLocalError('Koneksi room terputus. Tunggu tersambung lagi untuk memulai sesi.')
+            }
+          }}
+        />
+      </div>
+    </>
+  )
+}

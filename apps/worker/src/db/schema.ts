@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 
 /**
  * Skema D1 BarengBooth (Drizzle SQLite).
@@ -204,6 +204,20 @@ export const sessionPhotos = sqliteTable(
     index('session_photos_session_idx').on(t.sessionId),
     index('session_photos_expires_idx').on(t.expiresAt),
   ],
+)
+
+// Penyimpanan foto cadangan di D1 saat bucket R2 belum tersedia; potongan base64 per 256 KiB.
+export const photoBlobs = sqliteTable(
+  'photo_blobs',
+  {
+    photoKey: text('photo_key').notNull(),
+    chunkIndex: integer('chunk_index').notNull(),
+    data: text('data').notNull(),
+    contentType: text('content_type'),
+    etag: text('etag'),
+    totalSize: integer('total_size'),
+  },
+  (t) => [primaryKey({ columns: [t.photoKey, t.chunkIndex] })],
 )
 
 // ---------------------------------------------------------------------------

@@ -7,8 +7,8 @@ import type { RoomDO } from './durable/room'
 export interface Env {
   // Bindings
   DB: D1Database
-  BUCKET_PUBLIC: R2Bucket
-  BUCKET_PRIVATE: R2Bucket
+  BUCKET_PUBLIC?: R2Bucket
+  BUCKET_PRIVATE?: R2Bucket
   ROOMS: DurableObjectNamespace<RoomDO>
   ASSETS: Fetcher
 

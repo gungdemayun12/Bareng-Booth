@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import type { Env } from '../env'
 import { AppError } from '../lib/errors'
 import { authenticateParticipant } from '../lib/participant-auth'
+import { getPhoto } from '../lib/photo-storage'
 
 export const files = new Hono<{ Bindings: Env }>()
 
@@ -29,15 +30,15 @@ files.get('/photos/:photoId', async (c) => {
     throw new AppError('FORBIDDEN', 'Kamu tidak punya akses ke foto ini.')
   }
 
-  const object = await c.env.BUCKET_PRIVATE.get(row.r2_key)
-  if (!object) throw new AppError('NOT_FOUND', 'File foto sudah tidak tersedia.')
+  const photo = await getPhoto(c.env, row.r2_key)
+  if (!photo) throw new AppError('NOT_FOUND', 'File foto sudah tidak tersedia.')
 
-  return new Response(object.body, {
+  return new Response(photo.body, {
     status: 200,
     headers: {
-      'content-type': object.httpMetadata?.contentType ?? row.mime ?? 'image/jpeg',
-      'content-length': String(object.size),
-      etag: object.httpEtag,
+      'content-type': photo.contentType || row.mime || 'image/jpeg',
+      'content-length': String(photo.size),
+      etag: photo.etag,
       'cache-control': 'private, max-age=3600',
       'content-disposition': 'inline',
     },

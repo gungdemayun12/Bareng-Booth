@@ -26,7 +26,8 @@ api.get('/health', async (c) => {
     d1 = 'error'
   }
 
-  const probe = async (bucket: R2Bucket): Promise<boolean> => {
+  const probe = async (bucket: R2Bucket | undefined): Promise<boolean> => {
+    if (!bucket) return false
     try {
       await bucket.head('__healthcheck__')
       return true

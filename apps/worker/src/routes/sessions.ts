@@ -11,6 +11,7 @@ import type { Env } from '../env'
 import { AppError, ok } from '../lib/errors'
 import { newId } from '../lib/ids'
 import { authenticateParticipant } from '../lib/participant-auth'
+import { putPhoto } from '../lib/photo-storage'
 
 export const sessions = new Hono<{ Bindings: Env }>()
 
@@ -139,14 +140,7 @@ sessions.post('/:sessionId/shots/:shotIndex', async (c) => {
   const safeKey = identity.key.replace(/[^a-zA-Z0-9_-]/g, '-')
   const r2Key = `rooms/${identity.roomId}/sessions/${sessionId}/${safeKey}/shot-${shotIndex}.jpg`
   try {
-    await c.env.BUCKET_PRIVATE.put(r2Key, buffer, {
-      httpMetadata: { contentType: 'image/jpeg' },
-      customMetadata: {
-        sessionId,
-        participantKey: identity.key,
-        shotIndex: String(shotIndex),
-      },
-    })
+    await putPhoto(c.env, r2Key, buffer)
   } catch (error) {
     console.error('Gagal menyimpan foto ke R2', error)
     throw new AppError('SERVICE_UNAVAILABLE', 'Penyimpanan foto sedang bermasalah. Coba lagi.')

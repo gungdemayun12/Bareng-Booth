@@ -4,6 +4,7 @@ import type { ApiFailure } from '@barengbooth/shared'
 import type { Env } from './env'
 import { RoomDO } from './durable/room'
 import { AppError } from './lib/errors'
+import { deletePhoto } from './lib/photo-storage'
 import { api } from './routes'
 
 export { RoomDO }
@@ -77,7 +78,7 @@ export default {
           const removedIds: string[] = []
           for (const row of rows) {
             try {
-              await env.BUCKET_PRIVATE.delete(row.r2_key)
+              await deletePhoto(env, row.r2_key)
               removedIds.push(row.id)
             } catch (error) {
               failedObjects += 1

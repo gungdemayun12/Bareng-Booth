@@ -14,16 +14,16 @@
     "enabled": true,
   },
   "vars": {
-    "APP_ENV": "development",
+    "APP_ENV": "production",
     "APP_NAME": "BarengBooth",
-    "APP_URL": "http://localhost:5173",
+    "APP_URL": "",
     "CDN_URL": "",
   },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "barengbooth-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "2c2a3982-3e09-4a32-8174-783df3d904b9",
       "migrations_dir": "drizzle",
     },
   ],

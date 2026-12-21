@@ -452,17 +452,20 @@ export function RoomResults({
       isIndividual && effectiveKey ? `-${effectiveKey}` : ''
     }`
     return (
-      <Editor
-        key={storageKey}
-        photos={currentPhotos}
-        initialDoc={baseDoc}
-        storageKey={storageKey}
-        roomCode={code}
-        headerEyebrow={`Room ${code}`}
-        headerTitle="Hias hasil berdua"
-        backLabel="Kembali ke hasil"
-        onBack={() => setStage('results')}
-      />
+      <div className="booth-stage min-h-[calc(100vh-4rem)] bg-paper pb-20 text-ink">
+        <Editor
+          key={storageKey}
+          photos={currentPhotos}
+          initialDoc={baseDoc}
+          storageKey={storageKey}
+          roomCode={code}
+          headerEyebrow={`Room ${code}`}
+          headerTitle="Hias hasil berdua"
+          backLabel="Kembali ke hasil"
+          onBack={() => setStage('results')}
+          guided
+        />
+      </div>
     )
   }
 

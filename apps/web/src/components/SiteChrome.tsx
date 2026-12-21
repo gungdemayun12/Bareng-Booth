@@ -54,15 +54,25 @@ function SiteHeader() {
     menuButtonRef.current?.focus()
   }
 
+  const isLanding = pathname === '/'
+  const iconButtonClass = isLanding
+    ? 'border-white/30 bg-transparent text-white hover:border-white hover:bg-white/10'
+    : 'border-ink/25 bg-surface text-ink hover:border-ink hover:bg-paper-deep/60'
+
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur-md">
+    <header
+      className={cn(
+        'sticky top-0 z-40 border-b backdrop-blur-md',
+        isLanding ? 'border-white/10 bg-[#0d0c12]/95' : 'border-line bg-paper/90',
+      )}
+    >
       <div className="container-page flex h-16 items-center justify-between gap-2">
         <Link
           to="/"
           className="flex min-w-0 shrink-0 items-center rounded-md"
           aria-label="BarengBooth, ke beranda"
         >
-          <LogoLockup />
+          <LogoLockup light={isLanding} />
         </Link>
 
         <nav aria-label="Navigasi utama" className="hidden items-center gap-1 text-sm md:flex">
@@ -73,9 +83,13 @@ function SiteHeader() {
               className={({ isActive }) =>
                 cn(
                   'rounded-full px-4 py-2.5 font-medium transition-colors',
-                  isActive
-                    ? 'bg-paper-deep text-ink'
-                    : 'text-ink-soft hover:bg-paper-deep/60 hover:text-ink',
+                  isLanding
+                    ? isActive
+                      ? 'bg-white/15 text-white'
+                      : 'text-white/75 hover:bg-white/10 hover:text-white'
+                    : isActive
+                      ? 'bg-paper-deep text-ink'
+                      : 'text-ink-soft hover:bg-paper-deep/60 hover:text-ink',
                 )
               }
             >
@@ -85,12 +99,26 @@ function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
-          <ThemeToggle theme={theme} onChange={setTheme} className="border-ink/20" />
+          <ThemeToggle theme={theme} onChange={setTheme} className={iconButtonClass} />
           <div className="hidden items-center gap-2 md:flex">
-            <Link to="/ruang/gabung" className={buttonStyles('secondary', 'sm', 'px-4')}>
+            <Link
+              to="/ruang/gabung"
+              className={
+                isLanding
+                  ? 'inline-flex h-11 items-center justify-center rounded-full border-2 border-white/30 px-4 text-[13px] font-semibold text-white transition-colors hover:border-white hover:bg-white/10'
+                  : buttonStyles('secondary', 'sm', 'px-4')
+              }
+            >
               Gabung
             </Link>
-            <Link to="/ruang/baru" className={buttonStyles('primary', 'sm', 'px-4')}>
+            <Link
+              to="/ruang/baru"
+              className={
+                isLanding
+                  ? 'inline-flex h-11 items-center justify-center rounded-full border-2 border-[#0d0c12] bg-[#c8ff3d] px-4 text-[13px] font-semibold text-[#14101c] shadow-[0_3px_0_#000] transition-[transform,box-shadow] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none'
+                  : buttonStyles('primary', 'sm', 'px-4')
+              }
+            >
               Buat room
             </Link>
           </div>
@@ -101,7 +129,10 @@ function SiteHeader() {
             aria-controls="menu-seluler"
             aria-label={menuOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
             onClick={() => setMenuOpen((open) => !open)}
-            className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-ink/25 bg-surface text-ink transition-colors hover:border-ink hover:bg-paper-deep/60 md:hidden"
+            className={cn(
+              'inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 transition-colors md:hidden',
+              iconButtonClass,
+            )}
           >
             {menuOpen ? (
               <X size={19} strokeWidth={1.75} aria-hidden="true" />

@@ -36,7 +36,12 @@ import {
   type TemplateSpec,
   type TextEffect,
 } from '@/lib/editor/catalog'
-import { EDITOR_STEPS, type EditorActions, type EditorTab } from '@/lib/editor/editorSteps'
+import {
+  EDITOR_STEPS,
+  GUIDED_STEPS,
+  type EditorActions,
+  type EditorTab,
+} from '@/lib/editor/editorSteps'
 import { getCrop } from '@/lib/editor/render'
 import {
   BACKDROP_LIST,
@@ -71,6 +76,8 @@ interface EditorPanelProps {
   nextLabel: string
   nextIcon?: ReactNode
   isFirst: boolean
+  guided?: boolean
+  extraTool?: boolean
 }
 
 const INPUT_CLASS =
@@ -82,7 +89,7 @@ const CARD_ACTIVE = 'border-ed-accent-line bg-ed-hover'
 const CARD_IDLE = 'border-ed-line-strong bg-ed-fill hover:border-ed-text hover:bg-ed-hover'
 const STUDIO_BACKDROPS = BACKDROP_LIST.filter((preset) => preset.group === 'studio')
 const KORDEN_BACKDROPS = BACKDROP_LIST.filter((preset) => preset.group === 'korden')
-const CHIP_ACTIVE = 'border-ed-accent-line bg-[#ff6b5e] text-ed-on-accent'
+const CHIP_ACTIVE = 'border-ed-accent-line bg-ed-accent text-ed-on-accent'
 const CHIP_IDLE =
   'border-ed-line-strong text-ed-muted-2 hover:border-ed-text hover:bg-ed-hover hover:text-ed-text'
 const TOOL_BTN =
@@ -210,7 +217,7 @@ function SliderField({
         step={step}
         value={value}
         onChange={(event) => onChange(Number(event.target.value))}
-        className="mt-1 h-11 w-full accent-[#ff6b5e]"
+        className="mt-1 h-11 w-full accent-[var(--ed-accent)]"
       />
     </div>
   )
@@ -257,7 +264,7 @@ function BackdropTile({
           <path d="M8 40 C8 29 18 25 30 25 C42 25 52 29 52 40 Z" fill="rgba(20,17,29,0.42)" />
         </svg>
         {active ? (
-          <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#ff6b5e] text-ed-on-accent">
+          <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-ed-accent text-ed-on-accent">
             <Check size={12} strokeWidth={2} aria-hidden="true" />
           </span>
         ) : null}
@@ -303,7 +310,7 @@ function FrameTile({
           </span>
         ) : null}
         {active ? (
-          <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-[#ff6b5e] text-ed-on-accent">
+          <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-ed-accent text-ed-on-accent">
             <Check size={14} strokeWidth={2} aria-hidden="true" />
           </span>
         ) : null}
@@ -476,6 +483,8 @@ export function EditorPanel({
   nextLabel,
   nextIcon,
   isFirst,
+  guided = false,
+  extraTool = false,
 }: EditorPanelProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const stickerInputRef = useRef<HTMLInputElement | null>(null)
@@ -490,6 +499,18 @@ export function EditorPanel({
     EDITOR_STEPS.findIndex((item) => item.id === step),
   )
   const meta = EDITOR_STEPS[stepIndex] ?? EDITOR_STEPS[0]
+  const guidedMeta =
+    guided && !extraTool ? GUIDED_STEPS.find((item) => item.id === step) : undefined
+  const guidedIndex = guidedMeta ? GUIDED_STEPS.findIndex((item) => item.id === step) : -1
+  const headerLabel = guided
+    ? extraTool
+      ? 'Alat tambahan'
+      : `Langkah ${guidedIndex + 1} dari ${GUIDED_STEPS.length}`
+    : `Langkah ${stepIndex + 1} dari ${EDITOR_STEPS.length}`
+  const headerTitle = guidedMeta?.title ?? meta?.title
+  const headerHint = guidedMeta?.hint ?? meta?.hint
+  const progressDots = guided ? (extraTool ? [] : GUIDED_STEPS) : EDITOR_STEPS
+  const progressActive = guided ? guidedIndex : stepIndex
 
   const template = getTemplate(doc.templateId)
   const activeTemplate = template && isTemplateCompatible(template, layoutId) ? template : null
@@ -565,21 +586,23 @@ export function EditorPanel({
       <div className="min-h-0 flex-1 p-4 sm:p-5 lg:overflow-y-auto">
         <div className="flex items-center justify-between gap-2">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ed-highlight">
-            Langkah {stepIndex + 1} dari {EDITOR_STEPS.length}
+            {headerLabel}
           </p>
-          <div className="flex gap-1" aria-hidden="true">
-            {EDITOR_STEPS.map((item, index) => (
-              <span
-                key={item.id}
-                className={`h-1.5 w-4 rounded-full ${index <= stepIndex ? 'bg-[#ff6b5e]' : 'bg-ed-hover'}`}
-              />
-            ))}
-          </div>
+          {progressDots.length > 0 ? (
+            <div className="flex gap-1" aria-hidden="true">
+              {progressDots.map((item, index) => (
+                <span
+                  key={item.id}
+                  className={`h-1.5 w-4 rounded-full ${index <= progressActive ? 'bg-ed-accent' : 'bg-ed-hover'}`}
+                />
+              ))}
+            </div>
+          ) : null}
         </div>
         <h2 className="mt-1.5 font-display text-2xl font-semibold leading-tight text-ed-text">
-          {meta?.title}
+          {headerTitle}
         </h2>
-        <p className="mt-1 text-[13px] leading-relaxed text-ed-muted">{meta?.hint}</p>
+        <p className="mt-1 text-[13px] leading-relaxed text-ed-muted">{headerHint}</p>
 
         <div className="mt-4 space-y-5">
           {step === 'frame' ? (
@@ -1078,7 +1101,7 @@ export function EditorPanel({
                           style={{ background: background.preview }}
                         >
                           {active ? (
-                            <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#ff6b5e] text-ed-on-accent">
+                            <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-ed-accent text-ed-on-accent">
                               <Check size={12} strokeWidth={2} aria-hidden="true" />
                             </span>
                           ) : null}
@@ -1121,7 +1144,7 @@ export function EditorPanel({
                             style={{ filter: filterCss(preset.id) }}
                           />
                           {active ? (
-                            <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#ff6b5e] text-ed-on-accent">
+                            <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-ed-accent text-ed-on-accent">
                               <Check size={12} strokeWidth={2} aria-hidden="true" />
                             </span>
                           ) : null}
@@ -1306,7 +1329,7 @@ export function EditorPanel({
                                 aria-label={`${label} untuk ${item.label}`}
                                 aria-pressed={item.align === align}
                                 onClick={() => actions.updateText(item.id, { align })}
-                                className={`inline-flex h-11 w-11 items-center justify-center rounded-md border transition-colors ${item.align === align ? 'border-ed-accent-line bg-[#ff6b5e] text-ed-on-accent' : 'border-ed-line-strong text-ed-muted-2 hover:border-ed-text hover:bg-ed-hover'}`}
+                                className={`inline-flex h-11 w-11 items-center justify-center rounded-md border transition-colors ${item.align === align ? 'border-ed-accent-line bg-ed-accent text-ed-on-accent' : 'border-ed-line-strong text-ed-muted-2 hover:border-ed-text hover:bg-ed-hover'}`}
                               >
                                 <Icon size={17} strokeWidth={1.5} aria-hidden="true" />
                               </button>
@@ -1317,7 +1340,7 @@ export function EditorPanel({
                               onClick={() =>
                                 actions.updateText(item.id, { uppercase: !item.uppercase })
                               }
-                              className={`inline-flex h-11 items-center rounded-md border px-3 text-[12px] font-semibold transition-colors ${item.uppercase ? 'border-ed-accent-line bg-[#ff6b5e] text-ed-on-accent' : 'border-ed-line-strong text-ed-muted-2 hover:border-ed-text hover:bg-ed-hover'}`}
+                              className={`inline-flex h-11 items-center rounded-md border px-3 text-[12px] font-semibold transition-colors ${item.uppercase ? 'border-ed-accent-line bg-ed-accent text-ed-on-accent' : 'border-ed-line-strong text-ed-muted-2 hover:border-ed-text hover:bg-ed-hover'}`}
                             >
                               Kapital
                             </button>
@@ -1480,7 +1503,7 @@ export function EditorPanel({
                                     `text-rot-${item.id}`,
                                   )
                                 }
-                                className="mt-1 h-11 w-full accent-[#ff6b5e]"
+                                className="mt-1 h-11 w-full accent-[var(--ed-accent)]"
                               />
                             </div>
                           </div>
@@ -1697,7 +1720,7 @@ export function EditorPanel({
         <button
           type="button"
           onClick={onNext}
-          className="inline-flex h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-[#ff6b5e] px-3 text-[13px] font-semibold text-ed-on-accent transition-[filter,transform] hover:brightness-105 active:translate-y-0.5 sm:px-4 sm:text-sm"
+          className="inline-flex h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-ed-accent px-3 text-[13px] font-semibold text-ed-on-accent transition-[filter,transform] hover:brightness-105 active:translate-y-0.5 sm:px-4 sm:text-sm"
         >
           {nextLabel}
           {nextIcon ?? <ArrowRight size={17} strokeWidth={1.5} aria-hidden="true" />}

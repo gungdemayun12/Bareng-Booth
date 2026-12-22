@@ -66,6 +66,11 @@ function makePing(): string {
  * - Menyusun ulang potret room, jadwal sesi, status unggahan, dan hasil sesi.
  * - Reconnect otomatis dengan backoff untuk gangguan jaringan biasa.
  */
+export type RtcSignalMessage = Extract<
+  ServerWsMessage,
+  { type: 'rtc.offer' | 'rtc.answer' | 'rtc.ice' }
+>
+
 export function useRoomSocket(code: string | null, token: string | null) {
   const [status, setStatus] = useState<RoomConnectionStatus>('idle')
   const [snapshot, setSnapshot] = useState<RoomSnapshot | null>(null)
@@ -83,6 +88,14 @@ export function useRoomSocket(code: string | null, token: string | null) {
   const scheduledRef = useRef<ScheduledSessionState | null>(null)
   const completeRef = useRef<CompletedSessionState | null>(null)
   const offsetRef = useRef(0)
+  const rtcListenersRef = useRef<Set<(msg: RtcSignalMessage) => void>>(new Set())
+
+  const subscribeRtc = useCallback((listener: (msg: RtcSignalMessage) => void) => {
+    rtcListenersRef.current.add(listener)
+    return () => {
+      rtcListenersRef.current.delete(listener)
+    }
+  }, [])
 
   const setSnapshotSafe = useCallback(
     (updater: (current: RoomSnapshot | null) => RoomSnapshot | null) => {
@@ -302,6 +315,12 @@ export function useRoomSocket(code: string | null, token: string | null) {
           }
           break
         }
+        case 'rtc.offer':
+        case 'rtc.answer':
+        case 'rtc.ice': {
+          for (const listener of rtcListenersRef.current) listener(message)
+          break
+        }
         case 'error':
           setError(message.payload.message)
           break
@@ -420,5 +439,6 @@ export function useRoomSocket(code: string | null, token: string | null) {
     complete,
     sessionNotice,
     clearSessionNotice,
+    subscribeRtc,
   }
 }

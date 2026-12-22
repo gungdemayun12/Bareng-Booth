@@ -1,15 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Camera, CameraOff, Check, RefreshCw, TriangleAlert } from 'lucide-react'
-import { LIMITS, getLayoutById, type Participant } from '@barengbooth/shared'
+import { Camera, Check, TriangleAlert } from 'lucide-react'
+import {
+  LIMITS,
+  getLayoutById,
+  type ClientPayload,
+  type ClientWsMessageType,
+  type Participant,
+} from '@barengbooth/shared'
 import { Button } from '@/components/Button'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Card, Eyebrow } from '@/components/Section'
+import { DualCameraStage } from '@/components/room/DualCameraStage'
 import { uploadShot, ApiClientError } from '@/lib/api'
 import { playShutter, playTick } from '@/lib/audio'
 import { cn } from '@/lib/cn'
+import { filterCss } from '@/lib/editor/catalog'
 import { captureVideoFrame } from '@/lib/image'
 import { COMPOSITION_META } from '@/lib/room/composition'
-import type { ScheduledSessionState, ShotStatusState } from '@/lib/useRoomSocket'
+import { useRoomPeerVideo } from '@/lib/useRoomPeerVideo'
+import type { RtcSignalMessage, ScheduledSessionState, ShotStatusState } from '@/lib/useRoomSocket'
 import { useCamera } from '@/lib/useCamera'
 
 type UploadState = 'uploading' | 'done' | 'error' | 'missed'
@@ -42,6 +51,8 @@ export interface RoomBoothProps {
   shotStatuses: Record<number, ShotStatusState>
   getServerNow: () => number
   isHost: boolean
+  send: <T extends ClientWsMessageType>(type: T, payload: ClientPayload<T>) => boolean
+  subscribeRtc: (listener: (msg: RtcSignalMessage) => void) => () => void
   onCancelSession: () => void
 }
 
@@ -54,6 +65,8 @@ export function RoomBooth({
   shotStatuses,
   getServerNow,
   isHost,
+  send,
+  subscribeRtc,
   onCancelSession,
 }: RoomBoothProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
@@ -215,10 +228,20 @@ export function RoomBooth({
     const state = uploadStates[shot.index]
     return state === 'done' || state === 'error' || state === 'missed'
   })
+  const selfParticipant = participants.find((participant) => participant.key === selfKey) ?? null
   const partner =
     participants.find((participant) => participant.key !== selfKey && participant.online) ??
     participants.find((participant) => participant.key !== selfKey) ??
     null
+  const { remoteStream, peerStatus } = useRoomPeerVideo({
+    enabled: true,
+    selfKey,
+    partnerKey: partner?.key ?? null,
+    partnerOnline: Boolean(partner?.online),
+    localStream: camera.stream,
+    send,
+    subscribeRtc,
+  })
   const partnerUploaded = (index: number): boolean => {
     if (!partner) return false
     return shotStatuses[index]?.uploaded.includes(partner.key) ?? false
@@ -259,58 +282,24 @@ export function RoomBooth({
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.35fr_0.65fr] lg:items-start">
         <div className="flex min-w-0 flex-col gap-5">
-          <div className="overflow-hidden rounded-lg border-2 border-[#1f1b2d] bg-[#1f1b2d] shadow-sticker">
-            <div className={cn('relative aspect-video w-full min-h-[240px] sm:min-h-0', !isLive && 'sm:min-h-[340px]')}>
-              <video
-                ref={videoRef}
-                playsInline
-                muted
-                aria-label="Pratinjau kamera kamu"
-                className={cn(
-                  'h-full w-full object-cover transition-opacity duration-200 motion-reduce:transition-none',
-                  session.config.mirror && 'scale-x-[-1]',
-                  isLive ? 'opacity-100' : 'opacity-0',
-                )}
-              />
-
-              {!isLive ? (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center text-[#fff8f0]">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-full border border-[#fff8f0]/25">
-                    {camera.status === 'starting' ? (
-                      <Camera size={22} strokeWidth={1.5} aria-hidden="true" />
-                    ) : (
-                      <CameraOff size={22} strokeWidth={1.5} aria-hidden="true" />
-                    )}
-                  </span>
-                  <div>
-                    <p className="font-display text-xl">
-                      {camera.status === 'starting' ? 'Menyalakan kamera...' : 'Kamera belum aktif'}
-                    </p>
-                    <p className="mx-auto mt-1 max-w-[40ch] text-[13px] leading-relaxed text-[#fff8f0]/75">
-                      {camera.message ??
-                        'Izinkan kamera agar jepretan bisa diambil otomatis sesuai jadwal.'}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void camera.start()}
-                    disabled={camera.status === 'starting'}
-                    className="inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md border-2 border-[#fff8f0]/45 bg-transparent px-4 text-[13px] font-semibold text-[#fff8f0] transition-colors hover:border-[#fff8f0]/75 hover:bg-[#fff8f0]/10 disabled:cursor-not-allowed disabled:opacity-55"
-                  >
-                    <RefreshCw size={15} strokeWidth={1.5} aria-hidden="true" />
-                    {camera.status === 'starting' ? 'Menyiapkan...' : 'Coba nyalakan lagi'}
-                  </button>
-                </div>
-              ) : null}
-
-              <div
-                aria-hidden="true"
-                className={cn(
-                  'pointer-events-none absolute inset-0 bg-paper transition-opacity duration-150 motion-reduce:transition-none',
-                  flash ? 'opacity-95' : 'opacity-0',
-                )}
-              />
-
+          <DualCameraStage
+            localVideoRef={videoRef}
+            cameraStatus={camera.status}
+            cameraMessage={camera.message}
+            onStartCamera={() => void camera.start()}
+            mirror={session.config.mirror}
+            filterCssValue={
+              session.config.filterId !== 'original'
+                ? filterCss(session.config.filterId)
+                : undefined
+            }
+            selfLabel={selfParticipant?.displayName ?? 'Kamu'}
+            partnerName={partner?.displayName ?? null}
+            partnerOnline={Boolean(partner?.online)}
+            remoteStream={remoteStream}
+            peerStatus={peerStatus}
+            flash={flash}
+            overlay={
               <div
                 role="status"
                 aria-live="polite"
@@ -318,7 +307,7 @@ export function RoomBooth({
               >
                 {upcoming ? (
                   showNumber && displaySeconds !== null ? (
-                    <span className="flex flex-col items-center rounded-lg bg-[#1f1b2d]/70 px-5 py-3 text-center text-[#fff8f0] backdrop-blur-[2px]">
+                    <span className="flex flex-col items-center rounded-lg bg-[#1f1b2d]/75 px-5 py-3 text-center text-[#fff8f0] backdrop-blur-[2px]">
                       <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#fff8f0]/85">
                         Jepretan {upcoming.index + 1} dari {shots.length}
                       </span>
@@ -327,7 +316,7 @@ export function RoomBooth({
                       </span>
                     </span>
                   ) : (
-                    <span className="rounded-full bg-[#1f1b2d]/70 px-4 py-2 text-[13px] font-semibold text-[#fff8f0]">
+                    <span className="rounded-full bg-[#1f1b2d]/75 px-4 py-2 text-[13px] font-semibold text-[#fff8f0]">
                       {remainingMs > capSeconds * 1000
                         ? `Bersiap, jepretan ${upcoming.index + 1} dalam ${Math.ceil(
                             remainingMs / 1000,
@@ -336,13 +325,15 @@ export function RoomBooth({
                     </span>
                   )
                 ) : (
-                  <span className="rounded-full bg-[#1f1b2d]/70 px-4 py-2 text-[13px] font-semibold text-[#fff8f0]">
+                  <span className="rounded-full bg-[#1f1b2d]/75 px-4 py-2 text-[13px] font-semibold text-[#fff8f0]">
                     {myFinished ? 'Semua jepretanmu selesai' : 'Menyelesaikan jepretan terakhir'}
                   </span>
                 )}
               </div>
-            </div>
+            }
+          />
 
+          <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-sticker">
             <div className="bg-surface p-3 sm:p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[13px] text-ink-soft" role="status" aria-live="polite">

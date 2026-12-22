@@ -7,6 +7,7 @@ export interface CameraController {
   message: string | null
   devices: MediaDeviceInfo[]
   deviceId: string | null
+  stream: MediaStream | null
   start: (options?: {
     deviceId?: string | null
     facingMode?: 'user' | 'environment'
@@ -21,6 +22,7 @@ export function useCamera(videoRef: RefObject<HTMLVideoElement | null>): CameraC
   const [message, setMessage] = useState<string | null>(null)
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([])
   const [deviceId, setDeviceId] = useState<string | null>(null)
+  const [stream, setStream] = useState<MediaStream | null>(null)
 
   const streamRef = useRef<MediaStream | null>(null)
   const seqRef = useRef(0)
@@ -28,10 +30,11 @@ export function useCamera(videoRef: RefObject<HTMLVideoElement | null>): CameraC
   const facingRef = useRef<'user' | 'environment'>('user')
 
   const releaseStream = useCallback((): void => {
-    const stream = streamRef.current
+    const currentStream = streamRef.current
     streamRef.current = null
-    if (stream) {
-      for (const track of stream.getTracks()) track.stop()
+    setStream(null)
+    if (currentStream) {
+      for (const track of currentStream.getTracks()) track.stop()
     }
     const video = videoRef.current
     if (video) {
@@ -91,22 +94,23 @@ export function useCamera(videoRef: RefObject<HTMLVideoElement | null>): CameraC
           }
 
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
+        const nextStream = await navigator.mediaDevices.getUserMedia({
           video: videoConstraints,
           audio: false,
         })
         if (seq !== seqRef.current) {
-          for (const track of stream.getTracks()) track.stop()
+          for (const track of nextStream.getTracks()) track.stop()
           return false
         }
-        streamRef.current = stream
-        video.srcObject = stream
+        streamRef.current = nextStream
+        setStream(nextStream)
+        video.srcObject = nextStream
         video.muted = true
         video.playsInline = true
         await video.play().catch(() => undefined)
         if (seq !== seqRef.current) return false
 
-        const track = stream.getVideoTracks()[0]
+        const track = nextStream.getVideoTracks()[0]
         const settings = track?.getSettings()
         if (settings?.deviceId) {
           deviceIdRef.current = settings.deviceId
@@ -175,5 +179,5 @@ export function useCamera(videoRef: RefObject<HTMLVideoElement | null>): CameraC
     }
   }, [])
 
-  return { status, message, devices, deviceId, start, stop, selectDevice, switchFacing }
+  return { status, message, devices, deviceId, stream, start, stop, selectDevice, switchFacing }
 }

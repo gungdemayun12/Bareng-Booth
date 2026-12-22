@@ -2,13 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowRight,
-  Camera,
-  CameraOff,
   Check,
   Copy,
   LogOut,
   MessageCircle,
-  RefreshCw,
   TriangleAlert,
   Wifi,
 } from 'lucide-react'
@@ -19,6 +16,7 @@ import {
   getLayoutById,
   isLayoutId,
   type CompositionMode,
+  type Participant,
   type RoomConfig,
   type RoomConfigUpdate,
   type SessionPhotoDto,
@@ -28,6 +26,7 @@ import { Button, buttonStyles } from '@/components/Button'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { SelectField } from '@/components/Field'
 import { Card, PageHeader } from '@/components/Section'
+import { DualCameraStage } from '@/components/room/DualCameraStage'
 import { RoomBooth } from '@/components/room/RoomBooth'
 import { RoomResults } from '@/components/room/RoomResults'
 import {
@@ -36,6 +35,7 @@ import {
   BORDERS,
   FILTER_LIST,
   TEMPLATES,
+  filterCss,
   getTemplate,
   isTemplateCompatible,
 } from '@/lib/editor/catalog'
@@ -43,6 +43,7 @@ import { cn } from '@/lib/cn'
 import { COMPOSITION_META } from '@/lib/room/composition'
 import { roomShareUrl } from '@/lib/roomCode'
 import { usePageTitle } from '@/lib/usePageTitle'
+import { useRoomPeerVideo } from '@/lib/useRoomPeerVideo'
 import { useRoomSocket, type RoomConnectionStatus } from '@/lib/useRoomSocket'
 import { useCamera } from '@/lib/useCamera'
 import { useRoomSession, useRoomSessions } from '@/stores/roomSessions'
@@ -82,9 +83,23 @@ interface RestoredResult {
 function LobbyCameraCheck({
   className,
   stepLabel,
+  selfKey,
+  selfName,
+  partner,
+  mirror,
+  filterCssValue,
+  send,
+  subscribeRtc,
 }: {
   className?: string
   stepLabel: string
+  selfKey: string | null
+  selfName: string
+  partner: Participant | null
+  mirror: boolean
+  filterCssValue?: string
+  send: ReturnType<typeof useRoomSocket>['send']
+  subscribeRtc: ReturnType<typeof useRoomSocket>['subscribeRtc']
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const camera = useCamera(videoRef)
@@ -94,6 +109,16 @@ function LobbyCameraCheck({
     void startCamera()
   }, [startCamera])
 
+  const { remoteStream, peerStatus } = useRoomPeerVideo({
+    enabled: Boolean(selfKey),
+    selfKey,
+    partnerKey: partner?.key ?? null,
+    partnerOnline: Boolean(partner?.online),
+    localStream: camera.stream,
+    send,
+    subscribeRtc,
+  })
+
   const live = camera.status === 'live'
 
   return (
@@ -101,58 +126,29 @@ function LobbyCameraCheck({
       <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-coral-deep">
         {stepLabel}
       </p>
-      <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
+      <div className="mt-1 mb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight text-ink">Kamera kamu</h2>
+          <h2 className="text-lg font-semibold tracking-tight text-ink">Pratinjau kamera berdua</h2>
           <p className="mt-0.5 text-[13px] text-ink-soft">
-            Cek dulu sebelum sesi dimulai supaya jepretan tidak terlewat.
+            Begitu temanmu bergabung, kalian bisa langsung saling melihat secara real-time di sini.
           </p>
         </div>
-        <span
-          className={cn(
-            'rounded-full px-2.5 py-1 text-[11px] font-semibold',
-            live ? 'bg-mint-soft text-mint-deep' : 'bg-paper-deep text-ink-soft',
-          )}
-        >
-          {live ? 'kamera aktif' : camera.status === 'starting' ? 'menyala...' : 'belum aktif'}
-        </span>
       </div>
-      <div className="relative mt-3 h-[150px] w-full overflow-hidden rounded-md border border-line bg-[#1f1b2d] sm:h-auto sm:aspect-video sm:min-h-[260px]">
-        <video
-          ref={videoRef}
-          playsInline
-          muted
-          aria-label="Pratinjau kamera kamu di lobby"
-          className={cn(
-            'h-full w-full scale-x-[-1] object-cover transition-opacity duration-200 motion-reduce:transition-none',
-            live ? 'opacity-100' : 'opacity-0',
-          )}
-        />
-        {!live ? (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-5 text-center text-[#fff8f0]">
-            <span className="flex h-11 w-11 items-center justify-center rounded-full border border-[#fff8f0]/25">
-              {camera.status === 'starting' ? (
-                <Camera size={20} strokeWidth={1.5} aria-hidden="true" />
-              ) : (
-                <CameraOff size={20} strokeWidth={1.5} aria-hidden="true" />
-              )}
-            </span>
-            <p className="max-w-[40ch] text-[13px] leading-relaxed text-[#fff8f0]/80">
-              {camera.message ??
-                'Kamera belum menyala. Izinkan akses kamera agar bisa menjepret saat sesi berjalan.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => void camera.start()}
-              disabled={camera.status === 'starting'}
-              className="inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-md border-2 border-[#fff8f0]/45 bg-transparent px-4 text-[13px] font-semibold text-[#fff8f0] transition-colors hover:border-[#fff8f0]/75 hover:bg-[#fff8f0]/10 disabled:cursor-not-allowed disabled:opacity-55"
-            >
-              <RefreshCw size={15} strokeWidth={1.5} aria-hidden="true" />
-              {camera.status === 'starting' ? 'Menyiapkan...' : 'Coba nyalakan kamera'}
-            </button>
-          </div>
-        ) : null}
-      </div>
+
+      <DualCameraStage
+        localVideoRef={videoRef}
+        cameraStatus={camera.status}
+        cameraMessage={camera.message}
+        onStartCamera={() => void camera.start()}
+        mirror={mirror}
+        filterCssValue={filterCssValue}
+        selfLabel={selfName}
+        partnerName={partner?.displayName ?? null}
+        partnerOnline={Boolean(partner?.online)}
+        remoteStream={remoteStream}
+        peerStatus={peerStatus}
+      />
+
       {live && camera.devices.length > 1 ? (
         <div className="mt-3">
           <SelectField
@@ -191,6 +187,7 @@ export function RoomLobby() {
     complete,
     sessionNotice,
     clearSessionNotice,
+    subscribeRtc,
   } = useRoomSocket(entry ? code : null, entry?.participantToken ?? null)
 
   const [copied, setCopied] = useState(false)
@@ -417,6 +414,8 @@ export function RoomLobby() {
         shotStatuses={shotStatuses}
         getServerNow={getServerNow}
         isHost={isHost}
+        send={send}
+        subscribeRtc={subscribeRtc}
         onCancelSession={() => {
           const sent = send('session.cancel', {})
           if (!sent) {
@@ -664,7 +663,20 @@ export function RoomLobby() {
 
             <LobbyCameraCheck
               className={isHost ? 'order-3' : 'order-1'}
-              stepLabel={`${isHost ? 'Langkah 3' : 'Langkah 1'} · Cek kamera`}
+              stepLabel={`${isHost ? 'Langkah 3' : 'Langkah 1'} · Cek kamera berdua`}
+              selfKey={self?.key ?? null}
+              selfName={self?.displayName ?? 'Kamu'}
+              partner={
+                participants.find((participant) => participant.key !== self?.key && participant.online) ??
+                participants.find((participant) => participant.key !== self?.key) ??
+                null
+              }
+              mirror={config?.mirror ?? true}
+              filterCssValue={
+                config && config.filterId !== 'original' ? filterCss(config.filterId) : undefined
+              }
+              send={send}
+              subscribeRtc={subscribeRtc}
             />
 
             <Card className={`${isHost ? 'order-4' : 'order-2'} lg:order-1`}>

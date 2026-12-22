@@ -1,3 +1,13 @@
+import {
+  Crop,
+  Frame,
+  Image as ImageIcon,
+  LayoutGrid,
+  SlidersHorizontal,
+  SmilePlus,
+  Type,
+  type LucideIcon,
+} from 'lucide-react'
 import type { LayoutId } from '@barengbooth/shared'
 import type { EditorCrop, EditorDoc, EditorDynamicText, FilterAdjust } from './types'
 
@@ -8,6 +18,7 @@ export interface EditorStepMeta {
   label: string
   title: string
   hint: string
+  icon: LucideIcon
 }
 
 export const EDITOR_STEPS: EditorStepMeta[] = [
@@ -16,42 +27,49 @@ export const EDITOR_STEPS: EditorStepMeta[] = [
     label: 'Frame',
     title: 'Pilih frame',
     hint: 'Pilih layout kanvas dan frame. Semua frame bisa dipakai di layout apa pun.',
+    icon: LayoutGrid,
   },
   {
     id: 'potongan',
     label: 'Potongan',
     title: 'Atur potongan foto',
     hint: 'Geser, perbesar, dan balik tiap jepretan supaya wajah pas di dalam slot.',
+    icon: Crop,
   },
   {
     id: 'latar',
     label: 'Latar',
     title: 'Pilih latar',
     hint: 'Ganti latar asli orang dengan latar pas foto, pakai latar bawaan frame, atau atur warna, pola, dan gambar sendiri.',
+    icon: ImageIcon,
   },
   {
     id: 'filter',
     label: 'Filter',
     title: 'Pilih filter',
     hint: 'Preset warna, kehangatan, dan vignette berlaku untuk semua jepretan sekaligus.',
+    icon: SlidersHorizontal,
   },
   {
     id: 'teks',
     label: 'Teks',
     title: 'Atur teks',
     hint: 'Isi nama, judul momen, nama ruang, dan tanggal, lalu hias tiap teks di kanvas.',
+    icon: Type,
   },
   {
     id: 'stiker',
     label: 'Stiker',
     title: 'Tempel stiker',
     hint: 'Ketuk stiker untuk menempelkannya di tengah kanvas, lalu geser sesuai selera.',
+    icon: SmilePlus,
   },
   {
     id: 'bingkai',
     label: 'Bingkai',
     title: 'Pilih bingkai',
     hint: 'Bingkai membungkus seluruh kanvas di lapisan paling atas.',
+    icon: Frame,
   },
 ]
 

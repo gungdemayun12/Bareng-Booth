@@ -7,7 +7,7 @@ import type { PatternSpec } from './frameTypes'
  */
 
 const TAU = Math.PI * 2
-const SOFT_INK = 'rgba(31,27,45,0.55)'
+const SOFT_INK = 'rgba(31,27,45,0.32)'
 
 function seededRandom(seed: number): () => number {
   let state = seed % 233280 || 1
@@ -15,6 +15,19 @@ function seededRandom(seed: number): () => number {
     state = (state * 9301 + 49297) % 233280
     return state / 233280
   }
+}
+
+function verticalGrad(
+  ctx: CanvasRenderingContext2D,
+  topY: number,
+  bottomY: number,
+  topColor: string,
+  bottomColor: string,
+): CanvasGradient {
+  const g = ctx.createLinearGradient(0, topY, 0, bottomY)
+  g.addColorStop(0, topColor)
+  g.addColorStop(1, bottomColor)
+  return g
 }
 
 export interface MotifStroke {
@@ -54,15 +67,21 @@ export function paintHeart(
   fill: string,
   glow = true,
 ): void {
+  ctx.save()
   heartPath(ctx, cx, cy, w, h)
   ctx.fillStyle = fill
   ctx.fill()
   if (glow) {
+    ctx.clip()
+    const shade = verticalGrad(ctx, cy - h * 0.5, cy + h * 0.5, 'rgba(255,255,255,0.28)', 'rgba(31,27,45,0.14)')
+    ctx.fillStyle = shade
+    ctx.fillRect(cx - w * 0.6, cy - h * 0.55, w * 1.2, h * 1.1)
     ctx.beginPath()
-    ctx.ellipse(cx - w * 0.2, cy - h * 0.18, w * 0.09, h * 0.06, -0.6, 0, TAU)
-    ctx.fillStyle = 'rgba(255,255,255,0.6)'
+    ctx.ellipse(cx - w * 0.21, cy - h * 0.2, w * 0.1, h * 0.065, -0.55, 0, TAU)
+    ctx.fillStyle = 'rgba(255,255,255,0.72)'
     ctx.fill()
   }
+  ctx.restore()
 }
 
 export function paintStar(
@@ -75,9 +94,10 @@ export function paintStar(
   options: MotifStroke & { points?: number; inner?: number; rotation?: number } = {},
 ): void {
   const outer = Math.min(w, h) / 2
-  const inner = outer * (options.inner ?? 0.46)
+  const inner = outer * (options.inner ?? 0.44)
   const points = options.points ?? 5
   const rotation = options.rotation ?? 0
+  ctx.save()
   ctx.beginPath()
   for (let index = 0; index < points * 2; index += 1) {
     const radius = index % 2 === 0 ? outer : inner
@@ -90,11 +110,27 @@ export function paintStar(
   ctx.closePath()
   ctx.fillStyle = fill
   ctx.fill()
+  ctx.clip()
+  ctx.fillStyle = verticalGrad(ctx, cy - outer, cy + outer, 'rgba(255,255,255,0.32)', 'rgba(31,27,45,0.12)')
+  ctx.fillRect(cx - outer, cy - outer, outer * 2, outer * 2)
+  ctx.restore()
   if (options.stroke) {
-    ctx.lineWidth = options.lineWidth ?? outer * 0.12
+    ctx.save()
+    ctx.beginPath()
+    for (let index = 0; index < points * 2; index += 1) {
+      const radius = index % 2 === 0 ? outer : inner
+      const angle = (Math.PI / points) * index - Math.PI / 2 + rotation
+      const px = cx + Math.cos(angle) * radius
+      const py = cy + Math.sin(angle) * radius
+      if (index === 0) ctx.moveTo(px, py)
+      else ctx.lineTo(px, py)
+    }
+    ctx.closePath()
+    ctx.lineWidth = options.lineWidth ?? outer * 0.1
     ctx.lineJoin = 'round'
     ctx.strokeStyle = options.stroke
     ctx.stroke()
+    ctx.restore()
   }
 }
 
@@ -108,15 +144,21 @@ export function paintSparkle(
 ): void {
   const rx = w / 2
   const ry = h / 2
+  ctx.save()
   ctx.beginPath()
   ctx.moveTo(cx, cy - ry)
-  ctx.quadraticCurveTo(cx + rx * 0.16, cy - ry * 0.16, cx + rx, cy)
-  ctx.quadraticCurveTo(cx + rx * 0.16, cy + ry * 0.16, cx, cy + ry)
-  ctx.quadraticCurveTo(cx - rx * 0.16, cy + ry * 0.16, cx - rx, cy)
-  ctx.quadraticCurveTo(cx - rx * 0.16, cy - ry * 0.16, cx, cy - ry)
+  ctx.quadraticCurveTo(cx + rx * 0.14, cy - ry * 0.14, cx + rx, cy)
+  ctx.quadraticCurveTo(cx + rx * 0.14, cy + ry * 0.14, cx, cy + ry)
+  ctx.quadraticCurveTo(cx - rx * 0.14, cy + ry * 0.14, cx - rx, cy)
+  ctx.quadraticCurveTo(cx - rx * 0.14, cy - ry * 0.14, cx, cy - ry)
   ctx.closePath()
   ctx.fillStyle = fill
   ctx.fill()
+  ctx.beginPath()
+  ctx.arc(cx, cy, Math.min(rx, ry) * 0.16, 0, TAU)
+  ctx.fillStyle = 'rgba(255,255,255,0.8)'
+  ctx.fill()
+  ctx.restore()
 }
 
 export function paintFlower(
@@ -130,28 +172,28 @@ export function paintFlower(
   petals = 6,
 ): void {
   const r = Math.min(w, h) / 2
-  ctx.fillStyle = petal
+  ctx.save()
   for (let index = 0; index < petals; index += 1) {
     const angle = (TAU / petals) * index + 0.2
+    const px = cx + Math.cos(angle) * r * 0.5
+    const py = cy + Math.sin(angle) * r * 0.5
     ctx.beginPath()
-    ctx.ellipse(
-      cx + Math.cos(angle) * r * 0.52,
-      cy + Math.sin(angle) * r * 0.52,
-      r * 0.46,
-      r * 0.34,
-      angle,
-      0,
-      TAU,
-    )
+    ctx.ellipse(px, py, r * 0.45, r * 0.34, angle, 0, TAU)
+    ctx.fillStyle = petal
     ctx.fill()
+    ctx.strokeStyle = 'rgba(31,27,45,0.12)'
+    ctx.lineWidth = Math.max(0.75, r * 0.03)
+    ctx.stroke()
   }
   ctx.beginPath()
   ctx.arc(cx, cy, r * 0.3, 0, TAU)
   ctx.fillStyle = center
   ctx.fill()
-  ctx.lineWidth = Math.max(1, r * 0.06)
-  ctx.strokeStyle = SOFT_INK
-  ctx.stroke()
+  ctx.beginPath()
+  ctx.arc(cx - r * 0.08, cy - r * 0.08, r * 0.1, 0, TAU)
+  ctx.fillStyle = 'rgba(255,255,255,0.5)'
+  ctx.fill()
+  ctx.restore()
 }
 
 export function paintDaisy(
@@ -164,25 +206,34 @@ export function paintDaisy(
   center: string = PALETTE.sun,
 ): void {
   const r = Math.min(w, h) / 2
-  ctx.fillStyle = petal
+  ctx.save()
   for (let index = 0; index < 10; index += 1) {
     const angle = (TAU / 10) * index
     ctx.beginPath()
     ctx.ellipse(
-      cx + Math.cos(angle) * r * 0.56,
-      cy + Math.sin(angle) * r * 0.56,
+      cx + Math.cos(angle) * r * 0.55,
+      cy + Math.sin(angle) * r * 0.55,
       r * 0.42,
       r * 0.18,
       angle,
       0,
       TAU,
     )
+    ctx.fillStyle = petal
     ctx.fill()
+    ctx.strokeStyle = 'rgba(31,27,45,0.1)'
+    ctx.lineWidth = Math.max(0.75, r * 0.025)
+    ctx.stroke()
   }
   ctx.beginPath()
   ctx.arc(cx, cy, r * 0.27, 0, TAU)
   ctx.fillStyle = center
   ctx.fill()
+  ctx.beginPath()
+  ctx.arc(cx - r * 0.07, cy - r * 0.07, r * 0.09, 0, TAU)
+  ctx.fillStyle = 'rgba(255,255,255,0.55)'
+  ctx.fill()
+  ctx.restore()
 }
 
 export function paintBow(

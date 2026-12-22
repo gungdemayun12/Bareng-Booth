@@ -582,11 +582,17 @@ function labelText(ctx: CanvasRenderingContext2D, text: string, size: number, co
   ctx.fillText(text, 50, 52)
 }
 
-function outlineInk(ctx: CanvasRenderingContext2D, width = 4): void {
-  ctx.lineWidth = width
+function outlineInk(ctx: CanvasRenderingContext2D, width = 3.5): void {
+  ctx.save()
   ctx.lineJoin = 'round'
+  ctx.lineCap = 'round'
+  ctx.lineWidth = width + 3.5
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)'
+  ctx.stroke()
+  ctx.lineWidth = width
   ctx.strokeStyle = PALETTE.ink
   ctx.stroke()
+  ctx.restore()
 }
 
 const STICKERS: StickerDef[] = [

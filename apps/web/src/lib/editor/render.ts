@@ -671,10 +671,10 @@ function drawDecoration(
   ctx.restore()
 }
 
-function drawBorder(
+export function drawBorder(
   ctx: CanvasRenderingContext2D,
   borderId: string,
-  geometry: ResolvedGeometry,
+  geometry: Pick<ResolvedGeometry, 'width' | 'height' | 'minDim'>,
   accent: string,
 ): void {
   const { width, height, minDim } = geometry
@@ -1210,18 +1210,25 @@ function drawEmptyCell(
 ): void {
   ctx.save()
   slotPath(ctx, rect, shape, radius)
-  ctx.fillStyle = PALETTE.paperDeep
+  ctx.fillStyle = '#f5ede2'
   ctx.fill()
-  ctx.strokeStyle = '#d9c9b6'
-  ctx.lineWidth = Math.max(1, minDim * 0.004)
+  ctx.strokeStyle = 'rgba(31,27,45,0.16)'
+  ctx.lineWidth = Math.max(1, minDim * 0.0035)
   ctx.setLineDash([minDim * 0.018, minDim * 0.014])
   ctx.stroke()
   ctx.setLineDash([])
+  const badgeR = Math.max(12, Math.min(rect.width, rect.height) * 0.11)
+  const cx = rect.x + rect.width / 2
+  const cy = rect.y + rect.height / 2
+  ctx.beginPath()
+  ctx.arc(cx, cy, badgeR, 0, TAU)
+  ctx.fillStyle = 'rgba(255,255,255,0.75)'
+  ctx.fill()
   ctx.fillStyle = PALETTE.inkSoft
-  ctx.font = `500 ${Math.max(10, Math.min(minDim * 0.03, rect.width * 0.09))}px ${SANS_FONT}`
+  ctx.font = `600 ${Math.max(11, badgeR * 0.9)}px ${SANS_FONT}`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillText('Slot kosong', rect.x + rect.width / 2, rect.y + rect.height / 2)
+  ctx.fillText(String(rect.index + 1), cx, cy + 0.5)
   ctx.restore()
 }
 
@@ -1487,15 +1494,32 @@ export function drawDocument(
     const { paper } = geometry
     ctx.save()
     if (template.paper.shadow) {
-      ctx.shadowColor = 'rgba(31,27,45,0.22)'
-      ctx.shadowBlur = minDim * 0.03
-      ctx.shadowOffsetY = minDim * 0.01
+      ctx.shadowColor = 'rgba(20,16,32,0.22)'
+      ctx.shadowBlur = minDim * 0.036
+      ctx.shadowOffsetY = minDim * 0.012
     }
     ctx.fillStyle = template.paper.color
     ctx.beginPath()
     ctx.roundRect(paper.x, paper.y, paper.width, paper.height, paper.radius)
     ctx.fill()
     ctx.restore()
+    if (template.paper.border) {
+      ctx.save()
+      ctx.strokeStyle = resolveColor(template.paper.border.color, doc.accent)
+      ctx.lineWidth = Math.max(1, template.paper.border.width * minDim)
+      ctx.beginPath()
+      ctx.roundRect(paper.x, paper.y, paper.width, paper.height, paper.radius)
+      ctx.stroke()
+      ctx.restore()
+    } else {
+      ctx.save()
+      ctx.strokeStyle = 'rgba(31,27,45,0.08)'
+      ctx.lineWidth = Math.max(1, minDim * 0.002)
+      ctx.beginPath()
+      ctx.roundRect(paper.x, paper.y, paper.width, paper.height, paper.radius)
+      ctx.stroke()
+      ctx.restore()
+    }
   }
 
   if (template) {
@@ -1521,13 +1545,20 @@ export function drawDocument(
     let photoRadius = Math.max(2, geometry.cellRadius)
     if (shape === 'polaroid') {
       ctx.save()
-      ctx.shadowColor = 'rgba(31,27,45,0.2)'
-      ctx.shadowBlur = minDim * 0.018
-      ctx.shadowOffsetY = minDim * 0.006
-      ctx.fillStyle = '#fffdf8'
+      ctx.shadowColor = 'rgba(20,16,32,0.18)'
+      ctx.shadowBlur = minDim * 0.022
+      ctx.shadowOffsetY = minDim * 0.007
+      ctx.fillStyle = '#fffdf9'
       ctx.beginPath()
       ctx.roundRect(cell.x, cell.y, cell.width, cell.height, Math.max(4, m * 0.025))
       ctx.fill()
+      ctx.restore()
+      ctx.save()
+      ctx.strokeStyle = 'rgba(31,27,45,0.08)'
+      ctx.lineWidth = Math.max(1, minDim * 0.002)
+      ctx.beginPath()
+      ctx.roundRect(cell.x, cell.y, cell.width, cell.height, Math.max(4, m * 0.025))
+      ctx.stroke()
       ctx.restore()
       const pad = m * 0.055
       const bottom = m * 0.17

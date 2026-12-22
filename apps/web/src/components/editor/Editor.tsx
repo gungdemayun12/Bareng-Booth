@@ -1302,28 +1302,27 @@ export function Editor({
 
         <nav aria-label="Langkah editor" className="mt-3 shrink-0 lg:mt-5">
           <ol className="grid grid-cols-4 gap-1.5 sm:grid-cols-7 lg:flex lg:gap-1.5 lg:overflow-x-auto lg:pb-1.5">
-            {EDITOR_STEPS.map((item, index) => {
+            {EDITOR_STEPS.map((item) => {
               const active = step === item.id
+              const StepIcon = item.icon
               return (
                 <li key={item.id} className="min-w-0 lg:shrink-0">
                   <button
                     type="button"
                     aria-current={active ? 'step' : undefined}
                     onClick={() => setStep(item.id)}
-                    className={`inline-flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-pill border px-1.5 text-[12px] font-semibold transition-colors lg:w-auto lg:px-3 lg:text-[13px] ${
+                    className={`inline-flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-pill border px-2 text-[12px] font-semibold transition-colors lg:w-auto lg:px-3.5 lg:text-[13px] ${
                       active
                         ? 'border-ed-accent-line bg-[#ff6b5e] text-ed-on-accent'
                         : 'border-ed-line-strong bg-ed-fill text-ed-muted-2 hover:border-ed-text hover:bg-ed-hover hover:text-ed-text'
                     }`}
                   >
-                    <span
+                    <StepIcon
+                      size={16}
+                      strokeWidth={1.75}
                       aria-hidden="true"
-                      className={`hidden h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums lg:flex ${
-                        active ? 'bg-[#1f1b2d] text-[#fff8f0]' : 'bg-ed-hover text-ed-text'
-                      }`}
-                    >
-                      {index + 1}
-                    </span>
+                      className="hidden shrink-0 sm:inline-block"
+                    />
                     {item.label}
                   </button>
                 </li>

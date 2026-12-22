@@ -158,7 +158,7 @@ export interface TemplateTextDef {
   /** Lebar relatif terhadap lebar kanvas. */
   width: number
   align: 'left' | 'center' | 'right'
-  font: 'display' | 'sans'
+  font: 'display' | 'sans' | 'script' | 'retro'
   /** Ukuran relatif terhadap sisi kanvas terpendek. */
   size: number
   weight: 400 | 500 | 600
@@ -189,7 +189,12 @@ export interface TemplateSpec {
   popular?: boolean
   supportedLayouts: LayoutId[] | 'all'
   background: TemplateBackground
-  paper: { color: string; radius: number; shadow?: boolean }
+  paper: {
+    color: string
+    radius: number
+    shadow?: boolean
+    border?: { width: number; color: TemplateColorToken }
+  }
   slots: {
     paddingX: number
     paddingTop: number

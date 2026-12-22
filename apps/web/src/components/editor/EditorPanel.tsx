@@ -17,6 +17,7 @@ import {
   Upload,
   X,
 } from 'lucide-react'
+import { BorderThumb } from './BorderThumb'
 import { StickerThumb } from './StickerThumb'
 import { FramePreview } from './FramePreview'
 import {
@@ -31,7 +32,6 @@ import {
   isTemplateCompatible,
   type BackgroundCategory,
   type BackgroundDef,
-  type BorderDef,
   type TemplateCategory,
   type TemplateSpec,
   type TextEffect,
@@ -214,6 +214,41 @@ function SliderField({
   )
 }
 
+type LayoutGroup = 'all' | 'single' | 'strip' | 'row' | 'grid'
+
+const LAYOUT_GROUPS: Array<{ id: LayoutGroup; label: string }> = [
+  { id: 'all', label: 'Semua' },
+  { id: 'single', label: 'Single' },
+  { id: 'strip', label: 'Strip' },
+  { id: 'row', label: 'Baris' },
+  { id: 'grid', label: 'Grid' },
+]
+
+function layoutGroupOf(id: LayoutId): Exclude<LayoutGroup, 'all'> {
+  if (id.startsWith('single-')) return 'single'
+  if (id.startsWith('strip-')) return 'strip'
+  if (id.startsWith('grid-')) return 'grid'
+  return 'row'
+}
+
+function EditorLayoutGlyph({ layoutId }: { layoutId: LayoutId }) {
+  const layout = getLayoutById(layoutId)
+  return (
+    <span
+      aria-hidden="true"
+      className="grid h-8 w-8 shrink-0 gap-[2px] rounded-[4px] border border-ed-line-strong bg-ed-stage p-1"
+      style={{
+        gridTemplateColumns: `repeat(${layout.cols}, minmax(0, 1fr))`,
+        gridTemplateRows: `repeat(${layout.rows}, minmax(0, 1fr))`,
+      }}
+    >
+      {Array.from({ length: layout.cells }, (_, index) => (
+        <span key={index} className="rounded-[1.5px] bg-ed-muted/45" />
+      ))}
+    </span>
+  )
+}
+
 function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-2">
@@ -311,231 +346,6 @@ function FrameTile({
   )
 }
 
-function BorderSwatch({ border }: { border: BorderDef | null }) {
-  if (!border) {
-    return (
-      <div className="relative h-14 w-full overflow-hidden rounded-sm border border-dashed border-[#c9bca9] bg-[#f3e8da]" />
-    )
-  }
-  switch (border.id) {
-    case 'ink-frame':
-      return (
-        <div className="relative h-14 w-full overflow-hidden rounded-sm bg-[#fff8f0]">
-          <span className="absolute inset-1.5 rounded-[4px] border-[3px] border-[#1f1b2d]" />
-        </div>
-      )
-    case 'double-line':
-      return (
-        <div className="relative h-14 w-full overflow-hidden rounded-sm bg-[#fff8f0]">
-          <span className="absolute inset-1.5 rounded-[4px] border border-[#1f1b2d]" />
-          <span className="absolute inset-3 rounded-[3px] border border-[#ff6b5e]" />
-        </div>
-      )
-    case 'stitch':
-      return (
-        <div className="relative h-14 w-full overflow-hidden rounded-sm bg-[#fff8f0]">
-          <span className="absolute inset-2 rounded-[4px] border border-dashed border-[#1f1b2d]" />
-        </div>
-      )
-    case 'film':
-      return (
-        <div className="relative h-14 w-full overflow-hidden rounded-sm bg-[#1f1b2d]">
-          <span className="absolute inset-x-0 top-0 h-3 bg-[repeating-linear-gradient(90deg,#fff8f0_0_4px,transparent_4px_9px)] bg-[length:100%_6px] bg-top bg-no-repeat" />
-          <span className="absolute inset-x-0 bottom-0 h-3 bg-[repeating-linear-gradient(90deg,#fff8f0_0_4px,transparent_4px_9px)] bg-[length:100%_6px] bg-bottom bg-no-repeat" />
-        </div>
-      )
-    case 'tape':
-      return (
-        <div className="relative h-14 w-full overflow-hidden rounded-sm bg-[#fff8f0]">
-          <span className="absolute -left-2 top-1 h-3 w-9 rotate-[-35deg] bg-[#ff6b5e]/80" />
-          <span className="absolute -right-2 top-1 h-3 w-9 rotate-[35deg] bg-[#ff6b5e]/80" />
-          <span className="absolute -left-2 bottom-1 h-3 w-9 rotate-[35deg] bg-[#ff6b5e]/80" />
-          <span className="absolute -right-2 bottom-1 h-3 w-9 rotate-[-35deg] bg-[#ff6b5e]/80" />
-        </div>
-      )
-    case 'confetti':
-      return (
-        <div className="relative h-14 w-full overflow-hidden rounded-sm bg-[#fff8f0]">
-          <span className="absolute left-2 top-2 h-1.5 w-3 rotate-12 rounded-sm bg-[#ff6b5e]" />
-          <span className="absolute left-1/3 top-1 h-2 w-2 rounded-full bg-[#ffc857]" />
-          <span className="absolute right-4 top-2 h-1.5 w-3 -rotate-12 rounded-sm bg-[#57c7a3]" />
-          <span className="absolute bottom-2 left-3 h-2 w-2 rotate-45 bg-[#5ba8ff]" />
-          <span className="absolute bottom-1 left-1/2 h-1.5 w-3 rotate-6 rounded-sm bg-[#ff6b5e]" />
-          <span className="absolute bottom-2 right-3 h-2 w-2 rounded-full bg-[#ffc857]" />
-        </div>
-      )
-    case 'lace':
-      return (
-        <div className="relative h-14 w-full overflow-hidden rounded-sm bg-[#f3e8da]">
-          <span
-            className="absolute inset-x-0 top-0 h-4 bg-[#fff8f0]"
-            style={{
-              maskImage:
-                'radial-gradient(circle at 50% 0, transparent 55%, black 57%) 0 0/12px 16px repeat-x',
-              WebkitMaskImage:
-                'radial-gradient(circle at 50% 0, transparent 55%, black 57%) 0 0/12px 16px repeat-x',
-            }}
-          />
-          <span
-            className="absolute inset-x-0 bottom-0 h-4 rotate-180 bg-[#fff8f0]"
-            style={{
-              maskImage:
-                'radial-gradient(circle at 50% 0, transparent 55%, black 57%) 0 0/12px 16px repeat-x',
-              WebkitMaskImage:
-                'radial-gradient(circle at 50% 0, transparent 55%, black 57%) 0 0/12px 16px repeat-x',
-            }}
-          />
-        </div>
-      )
-    case 'hearts':
-      return (
-        <div
-          className="h-14 w-full overflow-hidden rounded-sm border border-[#ffe4df]"
-          style={{
-            backgroundColor: '#ffe4df',
-            backgroundImage:
-              'radial-gradient(circle at 4px 4px, #ff6b5e 3px, transparent 3.5px), radial-gradient(circle at 12px 12px, #ff9ec4 2.5px, transparent 3px)',
-            backgroundSize: '16px 16px',
-          }}
-        />
-      )
-    case 'polaroid':
-      return (
-        <div className="flex h-14 w-full items-center justify-center overflow-hidden rounded-sm bg-[#cfc3d6]">
-          <span className="block h-12 w-[68%] rounded-[2px] bg-[#fffdf8] p-1.5 pb-4 shadow-sm">
-            <span className="block h-full w-full rounded-[1px] bg-[linear-gradient(135deg,#ffd6a5,#ff9a8b_55%,#f76c7f)]" />
-          </span>
-        </div>
-      )
-    case 'checkers':
-      return (
-        <div className="relative h-14 w-full overflow-hidden rounded-sm bg-[#fff8f0]">
-          <span
-            className="absolute inset-x-0 top-0 h-3"
-            style={{
-              backgroundImage: 'repeating-conic-gradient(#1f1b2d 0 25%, #fff8f0 0 50%)',
-              backgroundSize: '12px 12px',
-            }}
-          />
-          <span
-            className="absolute inset-x-0 bottom-0 h-3"
-            style={{
-              backgroundImage: 'repeating-conic-gradient(#1f1b2d 0 25%, #fff8f0 0 50%)',
-              backgroundSize: '12px 12px',
-            }}
-          />
-        </div>
-      )
-    case 'stars':
-      return (
-        <div
-          className="h-14 w-full overflow-hidden rounded-sm border border-[#ffc857]/50"
-          style={{
-            backgroundColor: '#fff8f0',
-            backgroundImage:
-              'radial-gradient(circle at 4px 4px, #ffc857 2.8px, transparent 3.2px), radial-gradient(circle at 12px 12px, #ff6b5e 2px, transparent 2.4px)',
-            backgroundSize: '16px 16px',
-          }}
-        />
-      )
-    case 'rays':
-      return (
-        <div
-          className="h-14 w-full overflow-hidden rounded-sm"
-          style={{
-            backgroundColor: '#fff8f0',
-            backgroundImage:
-              'repeating-linear-gradient(135deg, #ffc857 0 6px, transparent 6px 14px), repeating-linear-gradient(135deg, #ff6b5e 0 6px, transparent 6px 14px)',
-            backgroundSize: '100% 8px, 100% 8px',
-            backgroundPosition: '0 0, 0 100%',
-            backgroundRepeat: 'no-repeat',
-          }}
-        />
-      )
-    case 'snow':
-      return (
-        <div
-          className="h-14 w-full overflow-hidden rounded-sm border border-[#bcdcff]"
-          style={{
-            backgroundColor: '#eaf4ff',
-            backgroundImage:
-              'radial-gradient(circle at 6px 6px, #ffffff 2.6px, transparent 3px), radial-gradient(circle at 18px 20px, #5ba8ff 2.2px, transparent 2.6px), radial-gradient(circle at 28px 9px, #b9a5ff 2.4px, transparent 2.8px)',
-            backgroundSize: '36px 28px',
-          }}
-        />
-      )
-    case 'lights':
-      return (
-        <div
-          className="h-14 w-full overflow-hidden rounded-sm"
-          style={{
-            backgroundColor: '#1f1b2d',
-            backgroundImage:
-              'radial-gradient(circle at 8px 6px, #ff6b5e 3px, transparent 3.4px), radial-gradient(circle at 24px 6px, #ffc857 3px, transparent 3.4px), radial-gradient(circle at 40px 6px, #57c7a3 3px, transparent 3.4px), radial-gradient(circle at 56px 6px, #5ba8ff 3px, transparent 3.4px)',
-            backgroundSize: '32px 20px',
-            backgroundRepeat: 'repeat-x',
-            backgroundPosition: '0 0',
-          }}
-        />
-      )
-    case 'candy':
-      return (
-        <div className="relative h-14 w-full overflow-hidden rounded-sm bg-[#fff8f0]">
-          <span
-            className="absolute inset-x-0 top-0 h-3"
-            style={{
-              backgroundImage: 'repeating-linear-gradient(45deg,#ff6b5e 0 5px,#fff8f0 5px 10px)',
-            }}
-          />
-          <span
-            className="absolute inset-x-0 bottom-0 h-3"
-            style={{
-              backgroundImage: 'repeating-linear-gradient(45deg,#ff6b5e 0 5px,#fff8f0 5px 10px)',
-            }}
-          />
-        </div>
-      )
-    case 'ornaments':
-      return (
-        <div className="relative h-14 w-full overflow-hidden rounded-sm bg-[#173a2c]">
-          {[
-            ['left-5', '#ff6b5e'],
-            ['left-12', '#ffc857'],
-            ['left-20', '#57c7a3'],
-            ['left-28', '#5ba8ff'],
-          ].map(([left, color]) => (
-            <span key={left}>
-              <span
-                className={`absolute ${left} top-0 h-3 w-px bg-[#ffc857]/60`}
-                aria-hidden="true"
-              />
-              <span
-                className={`absolute ${left} top-2.5 h-3 w-3 -translate-x-1/2 rounded-full`}
-                style={{ backgroundColor: color }}
-                aria-hidden="true"
-              />
-            </span>
-          ))}
-        </div>
-      )
-    case 'fireworks':
-      return (
-        <div
-          className="h-14 w-full overflow-hidden rounded-sm"
-          style={{
-            backgroundColor: '#141027',
-            backgroundImage:
-              'radial-gradient(circle at 14px 12px, #ffc857 1.8px, transparent 2.2px), radial-gradient(circle at 22px 20px, #ff6b5e 1.6px, transparent 2px), radial-gradient(circle at 6px 20px, #57c7a3 1.6px, transparent 2px), radial-gradient(circle at 22px 4px, #5ba8ff 1.6px, transparent 2px)',
-            backgroundSize: '100% 100%',
-            backgroundRepeat: 'no-repeat',
-          }}
-        />
-      )
-    default:
-      return <div className="h-14 w-full rounded-sm border border-[#e8dccd] bg-[#fff8f0]" />
-  }
-}
-
 export function EditorPanel({
   layoutId,
   doc,
@@ -559,6 +369,8 @@ export function EditorPanel({
   const [frameTab, setFrameTab] = useState<'foryou' | 'new' | 'recent' | 'all'>('foryou')
   const [frameCat, setFrameCat] = useState<TemplateCategory | 'all'>('all')
   const [frameQuery, setFrameQuery] = useState('')
+  const [layoutGroup, setLayoutGroup] = useState<LayoutGroup>('all')
+  const [layoutOpen, setLayoutOpen] = useState(false)
   const [bgCat, setBgCat] = useState<BackgroundCategory | 'all'>('all')
   const [stickerCat, setStickerCat] = useState<'all' | 'bentuk' | 'wajah' | 'tulisan'>('all')
 
@@ -664,24 +476,88 @@ export function EditorPanel({
           {step === 'frame' ? (
             <>
               <section>
-                <label
-                  htmlFor="editor-layout-select"
-                  className="mb-1.5 block text-[12px] font-medium text-ed-muted-2"
+                <SectionTitle
+                  aside={
+                    <button
+                      type="button"
+                      onClick={() => setLayoutOpen((prev) => !prev)}
+                      className="text-xs font-semibold text-ed-highlight underline-offset-4 hover:underline"
+                    >
+                      {layoutOpen ? 'Tutup daftar' : 'Ganti layout'}
+                    </button>
+                  }
                 >
                   Layout kanvas
-                </label>
-                <select
-                  id="editor-layout-select"
-                  value={layoutId}
-                  onChange={(event) => actions.setLayout(event.target.value as LayoutId)}
-                  className={SELECT_CLASS}
+                </SectionTitle>
+                <button
+                  type="button"
+                  aria-expanded={layoutOpen}
+                  onClick={() => setLayoutOpen((prev) => !prev)}
+                  className="mt-2 flex w-full items-center gap-3 rounded-md border border-ed-line-strong bg-ed-fill p-2.5 text-left transition-colors hover:border-ed-text hover:bg-ed-hover"
                 >
-                  {LAYOUTS.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name} ({item.cells} foto, {item.aspectRatio})
-                    </option>
-                  ))}
-                </select>
+                  <EditorLayoutGlyph layoutId={layoutId} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-semibold text-ed-text">
+                      {layoutDef.name}
+                    </span>
+                    <span className="block text-[11px] text-ed-muted">
+                      {layoutDef.cells} foto · rasio {layoutDef.aspectRatio}
+                    </span>
+                  </span>
+                  <span className="shrink-0 rounded-full border border-ed-line-strong px-2.5 py-1 text-[11px] font-semibold text-ed-text">
+                    {layoutOpen ? 'Selesai' : 'Ubah'}
+                  </span>
+                </button>
+                {layoutOpen ? (
+                  <div className="mt-2.5 rounded-md border border-ed-line bg-ed-fill p-2.5">
+                    <div
+                      className="flex flex-wrap gap-1.5"
+                      role="group"
+                      aria-label="Kelompok layout"
+                    >
+                      {LAYOUT_GROUPS.map((group) => (
+                        <Chip
+                          key={group.id}
+                          active={layoutGroup === group.id}
+                          onClick={() => setLayoutGroup(group.id)}
+                        >
+                          {group.label}
+                        </Chip>
+                      ))}
+                    </div>
+                    <div className="mt-2.5 grid max-h-56 grid-cols-2 gap-1.5 overflow-y-auto pr-0.5">
+                      {LAYOUTS.filter(
+                        (item) => layoutGroup === 'all' || layoutGroupOf(item.id) === layoutGroup,
+                      ).map((item) => {
+                        const active = item.id === layoutId
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => {
+                              actions.setLayout(item.id)
+                              setLayoutOpen(false)
+                            }}
+                            className={`flex items-center gap-2 rounded-md border-2 p-2 text-left transition-colors ${
+                              active ? CARD_ACTIVE : CARD_IDLE
+                            }`}
+                          >
+                            <EditorLayoutGlyph layoutId={item.id} />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[12px] font-semibold text-ed-text">
+                                {item.name}
+                              </span>
+                              <span className="block text-[10px] text-ed-muted">
+                                {item.cells} foto · {item.aspectRatio}
+                              </span>
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ) : null}
                 <p className="mt-1.5 text-xs leading-relaxed text-ed-muted">
                   {layoutDef.description}
                   {extraCells > 0
@@ -1707,13 +1583,13 @@ export function EditorPanel({
                 onClick={() => actions.setBorder(null)}
                 className={`rounded-md border-2 p-1.5 text-left transition-colors ${doc.borderId === null ? CARD_ACTIVE : CARD_IDLE}`}
               >
-                <BorderSwatch border={null} />
+                <BorderThumb borderId={null} accent={doc.accent} />
                 <span className="mt-1.5 flex items-center justify-between gap-1 px-0.5">
                   <span className="truncate text-[11px] font-semibold text-ed-text">
                     Tanpa bingkai
                   </span>
                   {doc.borderId === null ? (
-                    <Check size={14} strokeWidth={1.5} aria-hidden="true" className="shrink-0" />
+                    <Check size={14} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
                   ) : null}
                 </span>
               </button>
@@ -1729,7 +1605,7 @@ export function EditorPanel({
                     onClick={() => actions.setBorder(border.id)}
                     className={`rounded-md border-2 p-1.5 text-left transition-colors ${active ? CARD_ACTIVE : CARD_IDLE}`}
                   >
-                    <BorderSwatch border={border} />
+                    <BorderThumb borderId={border.id} accent={doc.accent} />
                     <span className="mt-1.5 flex items-center justify-between gap-1 px-0.5">
                       <span className="truncate text-[11px] font-semibold text-ed-text">
                         {border.name}
@@ -1737,7 +1613,7 @@ export function EditorPanel({
                       {active ? (
                         <Check
                           size={14}
-                          strokeWidth={1.5}
+                          strokeWidth={1.75}
                           aria-hidden="true"
                           className="shrink-0 text-ed-highlight"
                         />

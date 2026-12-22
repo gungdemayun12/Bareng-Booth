@@ -4,11 +4,15 @@ import {
   Camera,
   CameraOff,
   Check,
+  FlipHorizontal2,
   ImagePlus,
+  LayoutGrid,
   RotateCcw,
   ShieldCheck,
+  SlidersHorizontal,
   Trash2,
   Users,
+  Volume2,
 } from 'lucide-react'
 import { LIMITS, LAYOUTS, getLayoutById, type LayoutId } from '@barengbooth/shared'
 import { Button } from '@/components/Button'
@@ -21,7 +25,7 @@ import { playChime, playShutter, playTick } from '@/lib/audio'
 import { captureVideoFrame, loadImage } from '@/lib/image'
 import { createInitialDoc } from '@/lib/editor/defaults'
 import { clearEditorState } from '@/lib/editor/storage'
-import { FILTER_LIST, getTemplate } from '@/lib/editor/catalog'
+import { FILTER_LIST, filterCss, getTemplate } from '@/lib/editor/catalog'
 import {
   DEFAULT_SOLO_CONFIG,
   clearSoloSession,
@@ -69,6 +73,23 @@ async function fileToShot(file: File): Promise<string | null> {
   } catch {
     return null
   }
+}
+
+type SoloLayoutGroup = 'all' | 'single' | 'strip' | 'row' | 'grid'
+
+const SOLO_LAYOUT_GROUPS: Array<{ id: SoloLayoutGroup; label: string }> = [
+  { id: 'all', label: 'Semua' },
+  { id: 'single', label: 'Single' },
+  { id: 'strip', label: 'Strip' },
+  { id: 'row', label: 'Baris' },
+  { id: 'grid', label: 'Grid' },
+]
+
+function soloLayoutGroupOf(id: LayoutId): Exclude<SoloLayoutGroup, 'all'> {
+  if (id.startsWith('single-')) return 'single'
+  if (id.startsWith('strip-')) return 'strip'
+  if (id.startsWith('grid-')) return 'grid'
+  return 'row'
 }
 
 function LayoutGlyph({ layoutId }: { layoutId: LayoutId }) {
@@ -127,6 +148,7 @@ export function SoloStudio() {
   const [soloError, setSoloError] = useState<string | null>(null)
   const [confirmNew, setConfirmNew] = useState(false)
   const [hydrated, setHydrated] = useState(false)
+  const [layoutGroup, setLayoutGroup] = useState<SoloLayoutGroup>('all')
 
   const uploadInputRef = useRef<HTMLInputElement | null>(null)
   const uploadTargetRef = useRef<number | null>(null)
@@ -677,6 +699,11 @@ export function SoloStudio() {
                       playsInline
                       muted
                       aria-label="Pratinjau kamera"
+                      style={
+                        config.filterId !== 'original'
+                          ? { filter: filterCss(config.filterId) }
+                          : undefined
+                      }
                       className={cn(
                         'h-full w-full object-cover transition-opacity duration-200 motion-reduce:transition-none',
                         config.mirror && 'scale-x-[-1]',
@@ -878,11 +905,46 @@ export function SoloStudio() {
               <aside className="flex min-w-0 flex-col gap-5">
                 <Card>
                   <div className="flex items-center justify-between gap-3">
-                    <h2 className="text-lg font-semibold tracking-tight text-ink">Layout</h2>
-                    <span className="text-xs text-ink-soft">{cells} foto</span>
+                    <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-ink">
+                      <LayoutGrid
+                        size={18}
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                        className="text-coral-deep"
+                      />
+                      Layout
+                    </h2>
+                    <span className="text-xs font-medium text-ink-soft">{cells} foto</span>
                   </div>
-                  <div className="mt-3 grid grid-cols-2 gap-2">
-                    {LAYOUTS.map((item) => {
+                  <div
+                    className="mt-3 flex flex-wrap gap-1.5"
+                    role="group"
+                    aria-label="Kelompok layout"
+                  >
+                    {SOLO_LAYOUT_GROUPS.map((group) => {
+                      const active = layoutGroup === group.id
+                      return (
+                        <button
+                          key={group.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => setLayoutGroup(group.id)}
+                          className={cn(
+                            'inline-flex h-9 cursor-pointer items-center rounded-full border px-3 text-xs font-semibold transition-colors',
+                            active
+                              ? 'border-ink bg-ink text-paper'
+                              : 'border-line bg-surface text-ink-soft hover:border-ink/50 hover:text-ink',
+                          )}
+                        >
+                          {group.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <div className="mt-3 grid max-h-[300px] grid-cols-2 gap-2 overflow-y-auto pr-0.5">
+                    {LAYOUTS.filter(
+                      (item) => layoutGroup === 'all' || soloLayoutGroupOf(item.id) === layoutGroup,
+                    ).map((item) => {
                       const active = item.id === config.layoutId
                       const locked = isCapturing || shots.some(Boolean)
                       return (
@@ -936,7 +998,13 @@ export function SoloStudio() {
                 </Card>
 
                 <Card>
-                  <h2 className="text-lg font-semibold tracking-tight text-ink">
+                  <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-ink">
+                    <SlidersHorizontal
+                      size={18}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                      className="text-coral-deep"
+                    />
                     Pengaturan jepret
                   </h2>
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -999,6 +1067,12 @@ export function SoloStudio() {
                         }
                         className="h-5 w-5 rounded-[4px] border-line accent-coral"
                       />
+                      <FlipHorizontal2
+                        size={17}
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                        className="shrink-0 text-ink-soft"
+                      />
                       <span>
                         Efek cermin
                         <span className="block text-xs text-ink-soft">
@@ -1020,6 +1094,12 @@ export function SoloStudio() {
                           setConfig((prev) => ({ ...prev, sound: event.target.checked }))
                         }
                         className="h-5 w-5 rounded-[4px] border-line accent-coral"
+                      />
+                      <Volume2
+                        size={17}
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                        className="shrink-0 text-ink-soft"
                       />
                       <span>
                         Suara hitung mundur

@@ -30,6 +30,7 @@ import {
   DEFAULT_SOLO_CONFIG,
   clearSoloSession,
   loadSoloSession,
+  normalizeLiveClips,
   normalizeShots,
   saveSoloSession,
   type SoloConfig,
@@ -170,6 +171,7 @@ export function SoloStudio() {
     presetLayout ? { ...DEFAULT_SOLO_CONFIG, layoutId: presetLayout.id } : DEFAULT_SOLO_CONFIG,
   )
   const [shots, setShots] = useState<(string | null)[]>([])
+  const [liveClips, setLiveClips] = useState<(string[] | null)[]>([])
   const [countdown, setCountdown] = useState<number | null>(null)
   const [breakCount, setBreakCount] = useState<number | null>(null)
   const [flash, setFlash] = useState(false)
@@ -198,6 +200,8 @@ export function SoloStudio() {
   configRef.current = config
   const shotsRef = useRef(shots)
   shotsRef.current = shots
+  const liveClipsRef = useRef(liveClips)
+  liveClipsRef.current = liveClips
 
   const layout = getLayoutById(config.layoutId)
   const cells = layout.cells
@@ -216,9 +220,12 @@ export function SoloStudio() {
         setConfig(saved.config)
         configRef.current = saved.config
         const restored = normalizeShots(saved.shots, saved.config.layoutId)
+        const restoredClips = normalizeLiveClips(saved.liveClips, saved.config.layoutId)
         if (restored.some(Boolean)) {
           shotsRef.current = restored
           setShots(restored)
+          liveClipsRef.current = restoredClips
+          setLiveClips(restoredClips)
           setStage('review')
           setNotice('Sesi terakhir dimuat dari perangkat ini.')
         }
@@ -236,10 +243,10 @@ export function SoloStudio() {
     if (!hydrated) return
     if (stage === 'setup' && !shots.some(Boolean)) return
     const timer = window.setTimeout(() => {
-      void saveSoloSession(config, shots)
+      void saveSoloSession(config, shots, liveClips)
     }, 350)
     return () => window.clearTimeout(timer)
-  }, [hydrated, config, shots, stage])
+  }, [hydrated, config, shots, liveClips, stage])
 
   const stopCamera = camera.stop
 
@@ -269,6 +276,10 @@ export function SoloStudio() {
         { length: layoutCells },
         (_, index) => startingShots[index] ?? null,
       )
+      const clipResults = Array.from(
+        { length: layoutCells },
+        (_, index) => liveClipsRef.current[index] ?? null,
+      )
       const order =
         singleIndex === null
           ? Array.from({ length: layoutCells }, (_, index) => index)
@@ -277,11 +288,29 @@ export function SoloStudio() {
         for (let step = 0; step < order.length; step += 1) {
           const index = order[step] ?? 0
           setCaptureIndex(index + 1)
+          const motionFrames: string[] = []
           for (let tick = cfg.countdownSeconds; tick > 0; tick -= 1) {
             if (cancelRef.current || runId !== runIdRef.current) return
             setCountdown(tick)
             playTick(cfg.sound)
-            await delay(1000)
+            // Rekam diam-diam frame Live Photo di detik-detik terakhir sebelum shutter
+            if (tick <= 2) {
+              for (let sub = 0; sub < 4; sub += 1) {
+                if (cancelRef.current || runId !== runIdRef.current) return
+                const vid = videoRef.current
+                if (vid) {
+                  const snap = captureVideoFrame(vid, {
+                    maxEdge: 480,
+                    mirror: cfg.mirror,
+                    quality: 0.72,
+                  })
+                  if (snap) motionFrames.push(snap)
+                }
+                await delay(250)
+              }
+            } else {
+              await delay(1000)
+            }
           }
           if (cancelRef.current || runId !== runIdRef.current) return
           setCountdown(0)
@@ -304,10 +333,20 @@ export function SoloStudio() {
             setStage(singleIndex === null && !results.some(Boolean) ? 'setup' : 'review')
             return
           }
+          const finalSnap = captureVideoFrame(video!, {
+            maxEdge: 480,
+            mirror: cfg.mirror,
+            quality: 0.72,
+          })
+          if (finalSnap) motionFrames.push(finalSnap)
           results[index] = frame
+          clipResults[index] = motionFrames.length > 1 ? motionFrames : null
           const snapshot = [...results]
+          const clipSnapshot = [...clipResults]
           shotsRef.current = snapshot
           setShots(snapshot)
+          liveClipsRef.current = clipSnapshot
+          setLiveClips(clipSnapshot)
           await delay(380)
           if (cancelRef.current || runId !== runIdRef.current) return
           setCountdown(null)
@@ -485,6 +524,8 @@ export function SoloStudio() {
     setFlash(false)
     shotsRef.current = []
     setShots([])
+    liveClipsRef.current = []
+    setLiveClips([])
     setNotice(null)
     setSoloError(null)
     setConfirmNew(false)
@@ -510,6 +551,7 @@ export function SoloStudio() {
         <SoloJourneyBar stage={stage} />
         <Editor
           photos={shots}
+          liveClips={liveClips}
           initialDoc={editorInitialDoc}
           storageKey="solo"
           skipRestore={hasPreset}

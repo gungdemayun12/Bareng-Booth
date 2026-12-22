@@ -13,6 +13,8 @@ import {
   Download,
   Maximize2,
   Minus,
+  Pause,
+  Play,
   Plus,
   Redo2,
   RotateCcw,
@@ -52,6 +54,8 @@ import { loadImage } from '@/lib/image'
 export interface EditorProps {
   /** Data URL per sel layout; null berarti sel kosong. */
   photos: (string | null)[]
+  /** Rekaman frame Live Photo per sel (opsional). */
+  liveClips?: (string[] | null)[]
   initialDoc: EditorDoc
   /** Kunci autosave IndexedDB, misal "solo" atau "room-ABCD-ses123". */
   storageKey: string
@@ -149,6 +153,7 @@ async function downscaleSticker(file: File): Promise<string> {
 
 export function Editor({
   photos,
+  liveClips,
   initialDoc,
   storageKey,
   skipRestore = false,
@@ -158,6 +163,9 @@ export function Editor({
   backLabel = 'Kembali',
   onBack,
 }: EditorProps) {
+  const hasLivePhoto = Boolean(liveClips?.some((clip) => (clip?.length ?? 0) > 1))
+  const [livePlaying, setLivePlaying] = useState(() => hasLivePhoto)
+  const [liveFrameTick, setLiveFrameTick] = useState(0)
   const [doc, setDoc] = useState<EditorDoc>(initialDoc)
   const [selection, setSelection] = useState<EditorSelection | null>(null)
   const [step, setStep] = useState<EditorTab>('frame')
@@ -198,6 +206,7 @@ export function Editor({
 
   const imagesRef = useRef<(HTMLImageElement | null)[]>([])
   const filteredRef = useRef<(HTMLCanvasElement | HTMLImageElement | null)[]>([])
+  const liveImagesRef = useRef<HTMLImageElement[][]>([])
   const customBgRef = useRef<HTMLImageElement | null>(null)
   const stickerImagesRef = useRef<Record<string, HTMLImageElement>>({})
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -281,6 +290,37 @@ export function Editor({
       alive = false
     }
   }, [photosKey])
+
+  // Muat frame Live Photo bila ada rekaman di balik layar.
+  useEffect(() => {
+    let alive = true
+    if (!liveClips || liveClips.length === 0) {
+      liveImagesRef.current = []
+      return
+    }
+    Promise.all(
+      liveClips.map(async (clip) => {
+        if (!clip || clip.length === 0) return []
+        const loaded = await Promise.all(clip.map((src) => loadImage(src)))
+        return loaded.filter((img): img is HTMLImageElement => Boolean(img))
+      }),
+    ).then((loadedClips) => {
+      if (!alive) return
+      liveImagesRef.current = loadedClips
+      setRenderTick((tick) => tick + 1)
+    })
+    return () => {
+      alive = false
+    }
+  }, [liveClips])
+
+  useEffect(() => {
+    if (!hasLivePhoto || !livePlaying) return
+    const timer = window.setInterval(() => {
+      setLiveFrameTick((tick) => tick + 1)
+    }, 180)
+    return () => window.clearInterval(timer)
+  }, [hasLivePhoto, livePlaying])
 
   // Terapkan latar pas foto lalu filter ke gambar (debounce kecil saat slider digeser).
   useEffect(() => {
@@ -505,13 +545,32 @@ export function Editor({
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.clearRect(0, 0, targetWidth, targetHeight)
     ctx.setTransform(previewScale, 0, 0, previewScale, 0, 0)
+    const activeImages =
+      hasLivePhoto && livePlaying && liveImagesRef.current.length > 0
+        ? filteredRef.current.map((fallback, idx) => {
+            const frames = liveImagesRef.current[idx]
+            if (!frames || frames.length <= 1) return fallback
+            return frames[liveFrameTick % frames.length] ?? fallback
+          })
+        : filteredRef.current
     drawDocument(ctx, doc, {
-      images: filteredRef.current,
+      images: activeImages,
       customBackgroundImage: customBgRef.current,
       selection,
       stickerImages: stickerImagesRef.current,
     })
-  }, [doc, selection, imagesTick, renderTick, customBgTick, stickerTick, zoom])
+  }, [
+    doc,
+    selection,
+    imagesTick,
+    renderTick,
+    customBgTick,
+    stickerTick,
+    zoom,
+    hasLivePhoto,
+    livePlaying,
+    liveFrameTick,
+  ])
 
   const syncHistory = (): void => {
     setHistory({ canUndo: pastRef.current.length > 0, canRedo: futureRef.current.length > 0 })
@@ -1381,7 +1440,28 @@ export function Editor({
                 <p className="text-xs leading-relaxed text-ed-muted">
                   Gulir sambil menekan Ctrl untuk zoom, atau cubit di layar sentuh.
                 </p>
-                {zoomControls}
+                <div className="flex items-center gap-2">
+                  {hasLivePhoto ? (
+                    <button
+                      type="button"
+                      aria-pressed={livePlaying}
+                      onClick={() => setLivePlaying((prev) => !prev)}
+                      className={`inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-xs font-semibold transition-colors ${
+                        livePlaying
+                          ? 'border-ed-accent-line bg-[#ff6b5e] text-ed-on-accent'
+                          : 'border-ed-line-strong bg-ed-panel text-ed-text hover:bg-ed-hover'
+                      }`}
+                    >
+                      {livePlaying ? (
+                        <Pause size={15} strokeWidth={1.75} aria-hidden="true" />
+                      ) : (
+                        <Play size={15} strokeWidth={1.75} aria-hidden="true" />
+                      )}
+                      Live Photo
+                    </button>
+                  ) : null}
+                  {zoomControls}
+                </div>
               </div>
             </div>
 
@@ -1421,7 +1501,28 @@ export function Editor({
                   <RotateCcw size={18} strokeWidth={1.5} aria-hidden="true" />
                 </button>
               </div>
-              {zoomControls}
+              <div className="flex items-center gap-1.5">
+                {hasLivePhoto ? (
+                  <button
+                    type="button"
+                    aria-pressed={livePlaying}
+                    onClick={() => setLivePlaying((prev) => !prev)}
+                    className={`inline-flex h-11 cursor-pointer items-center gap-1 rounded-md border px-2.5 text-xs font-semibold transition-colors ${
+                      livePlaying
+                        ? 'border-ed-accent-line bg-[#ff6b5e] text-ed-on-accent'
+                        : 'border-ed-line-strong bg-ed-panel text-ed-text hover:bg-ed-hover'
+                    }`}
+                  >
+                    {livePlaying ? (
+                      <Pause size={14} strokeWidth={1.75} aria-hidden="true" />
+                    ) : (
+                      <Play size={14} strokeWidth={1.75} aria-hidden="true" />
+                    )}
+                    Live
+                  </button>
+                ) : null}
+                {zoomControls}
+              </div>
             </div>
 
             {selectedSticker || selectedText ? (
@@ -1627,6 +1728,7 @@ export function Editor({
         onClose={() => setExportOpen(false)}
         doc={doc}
         photos={photos}
+        liveClips={liveClips}
         roomCode={roomCode}
       />
 

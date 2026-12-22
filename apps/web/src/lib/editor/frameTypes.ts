@@ -134,6 +134,10 @@ export type DecorationType =
   | 'barcode'
   | 'pine'
   | 'champagne'
+  | 'bear'
+  | 'bunny'
+  | 'kitty'
+  | 'paw'
 
 export interface TemplateDecoration {
   type: DecorationType

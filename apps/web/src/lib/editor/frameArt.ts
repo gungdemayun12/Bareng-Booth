@@ -1043,6 +1043,172 @@ export function paintChampagne(
   ctx.restore()
 }
 
+export function paintBear(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  fur = '#d4a373',
+  blush = '#ff9ec4',
+): void {
+  const r = Math.min(w, h) * 0.36
+  ctx.save()
+  for (const side of [-1, 1] as const) {
+    ctx.beginPath()
+    ctx.arc(cx + side * r * 0.72, cy - r * 0.68, r * 0.34, 0, TAU)
+    ctx.fillStyle = fur
+    ctx.fill()
+    ctx.beginPath()
+    ctx.arc(cx + side * r * 0.72, cy - r * 0.68, r * 0.18, 0, TAU)
+    ctx.fillStyle = '#f5e4d3'
+    ctx.fill()
+  }
+  ctx.beginPath()
+  ctx.ellipse(cx, cy + r * 0.08, r * 0.96, r * 0.86, 0, 0, TAU)
+  ctx.fillStyle = fur
+  ctx.fill()
+  ctx.beginPath()
+  ctx.ellipse(cx, cy + r * 0.24, r * 0.38, r * 0.28, 0, 0, TAU)
+  ctx.fillStyle = '#fff5eb'
+  ctx.fill()
+  ctx.fillStyle = PALETTE.ink
+  for (const side of [-1, 1] as const) {
+    ctx.beginPath()
+    ctx.arc(cx + side * r * 0.36, cy - r * 0.04, r * 0.1, 0, TAU)
+    ctx.fill()
+    ctx.beginPath()
+    ctx.ellipse(cx + side * r * 0.56, cy + r * 0.18, r * 0.14, r * 0.09, 0, 0, TAU)
+    ctx.fillStyle = blush
+    ctx.fill()
+    ctx.fillStyle = PALETTE.ink
+  }
+  ctx.beginPath()
+  ctx.ellipse(cx, cy + r * 0.16, r * 0.12, r * 0.08, 0, 0, TAU)
+  ctx.fill()
+  ctx.restore()
+}
+
+export function paintBunny(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  fur = '#ffffff',
+  earInner = '#ffb7c9',
+): void {
+  const r = Math.min(w, h) * 0.32
+  ctx.save()
+  ctx.strokeStyle = 'rgba(31,27,45,0.16)'
+  ctx.lineWidth = Math.max(1, r * 0.08)
+  for (const side of [-1, 1] as const) {
+    ctx.beginPath()
+    ctx.ellipse(cx + side * r * 0.42, cy - r * 0.88, r * 0.26, r * 0.58, side * 0.12, 0, TAU)
+    ctx.fillStyle = fur
+    ctx.fill()
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.ellipse(cx + side * r * 0.42, cy - r * 0.88, r * 0.13, r * 0.38, side * 0.12, 0, TAU)
+    ctx.fillStyle = earInner
+    ctx.fill()
+  }
+  ctx.beginPath()
+  ctx.ellipse(cx, cy + r * 0.24, r * 0.94, r * 0.82, 0, 0, TAU)
+  ctx.fillStyle = fur
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = PALETTE.ink
+  for (const side of [-1, 1] as const) {
+    ctx.beginPath()
+    ctx.arc(cx + side * r * 0.36, cy + r * 0.12, r * 0.09, 0, TAU)
+    ctx.fill()
+    ctx.beginPath()
+    ctx.ellipse(cx + side * r * 0.54, cy + r * 0.32, r * 0.14, r * 0.08, 0, 0, TAU)
+    ctx.fillStyle = earInner
+    ctx.fill()
+    ctx.fillStyle = PALETTE.ink
+  }
+  ctx.beginPath()
+  ctx.arc(cx, cy + r * 0.28, r * 0.07, 0, TAU)
+  ctx.fillStyle = PALETTE.coral
+  ctx.fill()
+  ctx.restore()
+}
+
+export function paintKitty(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  fur = '#fff4d9',
+  earInner = '#ff9ec4',
+): void {
+  const r = Math.min(w, h) * 0.35
+  ctx.save()
+  ctx.strokeStyle = 'rgba(31,27,45,0.16)'
+  ctx.lineWidth = Math.max(1, r * 0.07)
+  for (const side of [-1, 1] as const) {
+    ctx.beginPath()
+    ctx.moveTo(cx + side * r * 0.26, cy - r * 0.62)
+    ctx.lineTo(cx + side * r * 0.82, cy - r * 0.95)
+    ctx.lineTo(cx + side * r * 0.86, cy - r * 0.24)
+    ctx.closePath()
+    ctx.fillStyle = fur
+    ctx.fill()
+    ctx.stroke()
+  }
+  ctx.beginPath()
+  ctx.ellipse(cx, cy + r * 0.12, r * 0.95, r * 0.82, 0, 0, TAU)
+  ctx.fillStyle = fur
+  ctx.fill()
+  ctx.stroke()
+  ctx.fillStyle = PALETTE.ink
+  for (const side of [-1, 1] as const) {
+    ctx.beginPath()
+    ctx.arc(cx + side * r * 0.36, cy + r * 0.04, r * 0.09, 0, TAU)
+    ctx.fill()
+    ctx.beginPath()
+    ctx.ellipse(cx + side * r * 0.56, cy + r * 0.24, r * 0.14, r * 0.08, 0, 0, TAU)
+    ctx.fillStyle = earInner
+    ctx.fill()
+    ctx.fillStyle = PALETTE.ink
+  }
+  ctx.beginPath()
+  ctx.arc(cx, cy + r * 0.2, r * 0.07, 0, TAU)
+  ctx.fillStyle = PALETTE.coral
+  ctx.fill()
+  ctx.restore()
+}
+
+export function paintPaw(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  pad = '#ff9ec4',
+): void {
+  const r = Math.min(w, h) * 0.26
+  ctx.save()
+  ctx.fillStyle = pad
+  ctx.beginPath()
+  ctx.ellipse(cx, cy + r * 0.4, r * 0.95, r * 0.72, 0, 0, TAU)
+  ctx.fill()
+  for (const [dx, dy, tr] of [
+    [-0.95, -0.36, 0.34],
+    [-0.34, -0.78, 0.36],
+    [0.34, -0.78, 0.36],
+    [0.95, -0.36, 0.34],
+  ] as const) {
+    ctx.beginPath()
+    ctx.ellipse(cx + dx * r, cy + dy * r, r * tr, r * tr * 1.15, 0, 0, TAU)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
 // ---------------------------------------------------------------------------
 // Pola latar
 // ---------------------------------------------------------------------------

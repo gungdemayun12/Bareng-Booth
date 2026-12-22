@@ -15,7 +15,9 @@ import {
 import {
   heartPath,
   paintBarcode,
+  paintBear,
   paintBow,
+  paintBunny,
   paintButterfly,
   paintChampagne,
   paintCherry,
@@ -27,10 +29,12 @@ import {
   paintFlower,
   paintGift,
   paintHeart,
+  paintKitty,
   paintLace,
   paintNote,
   paintOrnament,
   paintPattern,
+  paintPaw,
   paintPearl,
   paintPine,
   paintRainbow,
@@ -689,6 +693,26 @@ function drawDecoration(
     case 'champagne': {
       spin()
       paintChampagne(ctx, 0, 0, w, h, color)
+      break
+    }
+    case 'bear': {
+      spin()
+      paintBear(ctx, 0, 0, w, h, color, color2 ?? '#ff9ec4')
+      break
+    }
+    case 'bunny': {
+      spin()
+      paintBunny(ctx, 0, 0, w, h, color, color2 ?? '#ffb7c9')
+      break
+    }
+    case 'kitty': {
+      spin()
+      paintKitty(ctx, 0, 0, w, h, color, color2 ?? '#ff9ec4')
+      break
+    }
+    case 'paw': {
+      spin()
+      paintPaw(ctx, 0, 0, w, h, color)
       break
     }
   }

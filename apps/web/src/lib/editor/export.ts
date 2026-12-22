@@ -1,10 +1,17 @@
 import { zipSync } from 'fflate'
 import { canvasToBlob, loadImage } from '../image'
 import { applyBackdropToImage, getBackdrop } from './photoBackdrop'
-import { applyFilterToImage, drawDocumentToCanvas, isFilterIdentity, makePlainDoc } from './render'
+import {
+  applyFilterToImage,
+  computeGeometry,
+  drawDocument,
+  drawDocumentToCanvas,
+  isFilterIdentity,
+  makePlainDoc,
+} from './render'
 import type { EditorDoc } from './types'
 
-export type ExportOutput = 'raw' | 'plain' | 'framed' | 'zip'
+export type ExportOutput = 'raw' | 'plain' | 'framed' | 'zip' | 'live'
 export type ExportFormat = 'png' | 'jpg'
 
 export interface ExportOptions {
@@ -14,6 +21,7 @@ export interface ExportOptions {
   quality: number
   scale: 1 | 2
   roomCode?: string | null
+  liveClips?: (string[] | null)[]
 }
 
 export interface ExportFile {
@@ -38,6 +46,10 @@ export const OUTPUT_LABELS: Record<ExportOutput, { title: string; description: s
   framed: {
     title: 'Hasil hiasan',
     description: 'Strip lengkap dengan template, teks, dan stiker.',
+  },
+  live: {
+    title: 'Video Live Photo',
+    description: 'Video bergerak berbingkai dari rekaman di balik layar.',
   },
   zip: {
     title: 'Paket ZIP',
@@ -183,6 +195,86 @@ export async function generateExport(
     const kind = options.output === 'plain' ? 'grid-polos' : 'template'
     const blob = await renderCanvasBlob(rendered.canvas, options.format, options.quality)
     files.push({ name: `${buildBaseName(doc, kind, stamp)}.${ext}`, blob })
+    return { files, notes }
+  }
+
+  if (options.output === 'live') {
+    const clips = options.liveClips ?? []
+    const maxFrames = Math.max(
+      1,
+      ...clips.map((clip) => (Array.isArray(clip) ? clip.length : 0)),
+    )
+    if (maxFrames <= 1) {
+      throw new Error('Belum ada rekaman Live Photo di sesi ini.')
+    }
+    if (typeof MediaRecorder === 'undefined') {
+      throw new Error('Browser ini belum mendukung ekspor video Live Photo.')
+    }
+    const geometry = computeGeometry(doc)
+    const videoScale = Math.min(1, 1080 / Math.max(geometry.width, geometry.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(2, Math.round((geometry.width * videoScale) / 2) * 2)
+    canvas.height = Math.max(2, Math.round((geometry.height * videoScale) / 2) * 2)
+    const ctx = canvas.getContext('2d')
+    if (!ctx || typeof canvas.captureStream !== 'function') {
+      throw new Error('Kanvas video tidak didukung di browser ini.')
+    }
+
+    const identity = isFilterIdentity(doc)
+    const loadedClips = await Promise.all(
+      photos.map(async (fallback, cellIndex) => {
+        const clip = clips[cellIndex]
+        const sources = clip && clip.length > 0 ? clip : fallback ? [fallback] : []
+        const imgs = await Promise.all(sources.map((src) => loadImage(src)))
+        return imgs.map((img) => {
+          if (!img) return null
+          return identity ? img : applyFilterToImage(img, doc, 900)
+        })
+      }),
+    )
+
+    const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+      ? 'video/webm;codecs=vp9'
+      : MediaRecorder.isTypeSupported('video/webm')
+        ? 'video/webm'
+        : ''
+    const stream = canvas.captureStream(12)
+    const recorder = mimeType
+      ? new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 2_500_000 })
+      : new MediaRecorder(stream)
+    const chunks: BlobPart[] = []
+    recorder.ondataavailable = (event) => {
+      if (event.data.size > 0) chunks.push(event.data)
+    }
+
+    const done = new Promise<Blob>((resolve) => {
+      recorder.onstop = () => {
+        resolve(new Blob(chunks, { type: mimeType || 'video/webm' }))
+      }
+    })
+
+    recorder.start()
+    const totalTicks = maxFrames * 3
+    for (let tick = 0; tick < totalTicks; tick += 1) {
+      const frameImages = loadedClips.map((frames) => {
+        if (frames.length === 0) return null
+        return frames[tick % frames.length] ?? frames[0] ?? null
+      })
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      ctx.setTransform(videoScale, 0, 0, videoScale, 0, 0)
+      drawDocument(ctx, doc, {
+        images: frameImages,
+        customBackgroundImage: prepared.customBackgroundImage,
+        stickerImages: prepared.stickerImages,
+      })
+      await new Promise((resolve) => window.setTimeout(resolve, 180))
+    }
+    recorder.stop()
+    const videoBlob = await done
+    for (const track of stream.getTracks()) track.stop()
+    files.push({ name: `${buildBaseName(doc, 'template', stamp)}_live.webm`, blob: videoBlob })
+    notes.push('Video Live Photo direkam dalam format WebM berbingkai lengkap.')
     return { files, notes }
   }
 

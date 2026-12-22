@@ -15,6 +15,7 @@ export interface SoloSessionState {
   version: 1
   config: SoloConfig
   shots: (string | null)[]
+  liveClips?: (string[] | null)[]
   savedAt: number
 }
 
@@ -35,6 +36,22 @@ export function normalizeShots(shots: unknown, layoutId: LayoutId): (string | nu
   return Array.from({ length: cells }, (_, index) => {
     const value = source[index]
     return typeof value === 'string' && value.startsWith('data:image/') ? value : null
+  })
+}
+
+export function normalizeLiveClips(
+  clips: unknown,
+  layoutId: LayoutId,
+): (string[] | null)[] {
+  const cells = getLayoutById(layoutId).cells
+  const source = Array.isArray(clips) ? clips : []
+  return Array.from({ length: cells }, (_, index) => {
+    const entry = source[index]
+    if (!Array.isArray(entry)) return null
+    const valid = entry.filter(
+      (item): item is string => typeof item === 'string' && item.startsWith('data:image/'),
+    )
+    return valid.length > 0 ? valid : null
   })
 }
 
@@ -71,6 +88,7 @@ export async function loadSoloSession(): Promise<SoloSessionState | null> {
       version: 1,
       config,
       shots: normalizeShots(saved.shots, config.layoutId),
+      liveClips: normalizeLiveClips(saved.liveClips, config.layoutId),
       savedAt: typeof saved.savedAt === 'number' ? saved.savedAt : 0,
     }
   } catch {
@@ -78,12 +96,17 @@ export async function loadSoloSession(): Promise<SoloSessionState | null> {
   }
 }
 
-export async function saveSoloSession(config: SoloConfig, shots: (string | null)[]): Promise<void> {
+export async function saveSoloSession(
+  config: SoloConfig,
+  shots: (string | null)[],
+  liveClips?: (string[] | null)[],
+): Promise<void> {
   try {
     await set(STORAGE_KEY, {
       version: 1,
       config: sanitizeSoloConfig(config),
       shots,
+      liveClips,
       savedAt: Date.now(),
     } satisfies SoloSessionState)
   } catch {

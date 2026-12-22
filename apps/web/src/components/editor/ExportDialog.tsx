@@ -18,12 +18,22 @@ interface ExportDialogProps {
   onClose: () => void
   doc: EditorDoc
   photos: (string | null)[]
+  liveClips?: (string[] | null)[]
   roomCode?: string | null
 }
 
-const OUTPUTS: ExportOutput[] = ['framed', 'plain', 'raw', 'zip']
-
-export function ExportDialog({ open, onClose, doc, photos, roomCode }: ExportDialogProps) {
+export function ExportDialog({
+  open,
+  onClose,
+  doc,
+  photos,
+  liveClips,
+  roomCode,
+}: ExportDialogProps) {
+  const hasLivePhoto = Boolean(liveClips?.some((clip) => (clip?.length ?? 0) > 1))
+  const OUTPUTS: ExportOutput[] = hasLivePhoto
+    ? ['framed', 'live', 'plain', 'raw', 'zip']
+    : ['framed', 'plain', 'raw', 'zip']
   const [output, setOutput] = useState<ExportOutput>('framed')
   const [format, setFormat] = useState<ExportFormat>('png')
   const [quality, setQuality] = useState(92)
@@ -60,7 +70,7 @@ export function ExportDialog({ open, onClose, doc, photos, roomCode }: ExportDia
   const dims = computeOutputScale(doc.layoutId, scale)
   const activeBackdrop = getBackdrop(doc.backdropId)
   const showFormat = output === 'framed' || output === 'plain'
-  const showScale = output !== 'raw'
+  const showScale = output !== 'raw' && output !== 'live'
 
   const handleExport = async (): Promise<void> => {
     setBusy(true)
@@ -73,6 +83,7 @@ export function ExportDialog({ open, onClose, doc, photos, roomCode }: ExportDia
         quality,
         scale,
         roomCode,
+        liveClips,
       }
       const generated = await generateExport(doc, photos, options)
       for (const file of generated.files) {

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Download, X } from 'lucide-react'
+import { Check, CloudUpload, Download, X } from 'lucide-react'
 import { Button } from '../Button'
 import { downloadBlob } from '@/lib/image'
+import { fetchCurrentUser, saveToGallery, type AuthUser } from '@/lib/auth'
 import {
   OUTPUT_LABELS,
   generateExport,
@@ -39,6 +40,9 @@ export function ExportDialog({
   const [quality, setQuality] = useState(92)
   const [scale, setScale] = useState<1 | 2>(1)
   const [busy, setBusy] = useState(false)
+  const [savingGallery, setSavingGallery] = useState(false)
+  const [user, setUser] = useState<AuthUser | null>(null)
+  const [savedGalleryUrl, setSavedGalleryUrl] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<{ names: string[]; notes: string[] } | null>(null)
   const closeRef = useRef<HTMLButtonElement | null>(null)
@@ -47,7 +51,10 @@ export function ExportDialog({
     if (!open) return
     setError(null)
     setResult(null)
+    setSavedGalleryUrl(null)
     setBusy(false)
+    setSavingGallery(false)
+    void fetchCurrentUser().then((me) => setUser(me))
     const timer = window.setTimeout(() => closeRef.current?.focus(), 30)
     return () => window.clearTimeout(timer)
   }, [open])
@@ -95,6 +102,38 @@ export function ExportDialog({
       setError(caught instanceof Error ? caught.message : 'Ekspor gagal. Coba lagi.')
     } finally {
       setBusy(false)
+    }
+  }
+
+  const handleSaveToGallery = async (): Promise<void> => {
+    setSavingGallery(true)
+    setError(null)
+    setSavedGalleryUrl(null)
+    try {
+      const generated = await generateExport(doc, photos, {
+        output: 'framed',
+        format: 'png',
+        quality: 95,
+        scale: 1,
+        roomCode,
+      })
+      const first = generated.files[0]
+      if (!first) throw new Error('Gagal membuat gambar untuk galeri.')
+      const saved = await saveToGallery({
+        blob: first.blob,
+        filename: first.name,
+        title: doc.dynamic.title || doc.dynamic.names || 'Hasil BarengBooth',
+        layoutId: doc.layoutId,
+        templateId: doc.templateId,
+        borderId: doc.borderId,
+        width: dims.width,
+        height: dims.height,
+      })
+      setSavedGalleryUrl(saved.fileUrl)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Gagal menyimpan ke galeri.')
+    } finally {
+      setSavingGallery(false)
     }
   }
 
@@ -301,11 +340,44 @@ export function ExportDialog({
           </div>
         ) : null}
 
-        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="ghost" onClick={onClose} disabled={busy}>
+        {savedGalleryUrl ? (
+          <div
+            role="status"
+            className="mt-4 flex items-center justify-between gap-3 rounded-md border border-mint bg-mint-soft px-3.5 py-3 text-sm text-ink"
+          >
+            <span className="font-semibold">Tersimpan di Galeri Akun!</span>
+            <a
+              href="/app"
+              className="text-xs font-semibold text-mint-deep underline underline-offset-4"
+            >
+              Buka galeri
+            </a>
+          </div>
+        ) : null}
+
+        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+          <Button variant="ghost" onClick={onClose} disabled={busy || savingGallery}>
             Tutup
           </Button>
-          <Button onClick={handleExport} disabled={busy || photoCount === 0}>
+          {user ? (
+            <Button
+              variant="secondary"
+              onClick={handleSaveToGallery}
+              disabled={busy || savingGallery || photoCount === 0}
+            >
+              <CloudUpload size={17} strokeWidth={1.5} aria-hidden="true" />
+              {savingGallery ? 'Menyimpan...' : 'Simpan ke Galeri'}
+            </Button>
+          ) : (
+            <a
+              href="/api/auth/google?redirect=/app"
+              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-md border border-line bg-paper px-3.5 text-[13px] font-semibold text-ink transition-colors hover:bg-paper-deep"
+            >
+              <CloudUpload size={16} strokeWidth={1.5} aria-hidden="true" />
+              Masuk Google untuk simpan
+            </a>
+          )}
+          <Button onClick={handleExport} disabled={busy || savingGallery || photoCount === 0}>
             <Download size={18} strokeWidth={1.5} aria-hidden="true" />
             {busy ? 'Menyiapkan file...' : 'Unduh sekarang'}
           </Button>

@@ -3,8 +3,10 @@ import type { HealthResponse } from '@barengbooth/shared'
 import type { Env } from '../env'
 import { WORKER_VERSION } from '../env'
 import { ok } from '../lib/errors'
+import { auth } from './auth'
 import { catalog } from './catalog'
 import { files } from './files'
+import { gallery } from './gallery'
 import { rooms } from './rooms'
 import { sessions } from './sessions'
 
@@ -51,7 +53,9 @@ api.get('/health', async (c) => {
   return ok(c, data, d1 === 'ok' ? 200 : 503)
 })
 
+api.route('/auth', auth)
 api.route('/catalog', catalog)
+api.route('/files', files)
+api.route('/gallery', gallery)
 api.route('/rooms', rooms)
 api.route('/sessions', sessions)
-api.route('/files', files)

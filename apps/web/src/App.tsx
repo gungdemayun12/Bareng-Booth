@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { SiteLayout } from './components/SiteChrome'
-import { AppPlaceholder } from './pages/AppPlaceholder'
+import { AppAccount } from './pages/AppAccount'
 import { CreateRoom } from './pages/CreateRoom'
 import { JoinRoom } from './pages/JoinRoom'
 import { Landing } from './pages/Landing'
@@ -39,13 +39,13 @@ export function App() {
           <Route path="ruang/gabung/:code" element={<JoinRoom />} />
           <Route path="ruang/:code" element={<RoomLobby />} />
           <Route path="undangan/:token" element={<InvitePlaceholder />} />
-          <Route path="masuk" element={<AppPlaceholder />} />
-          <Route path="daftar" element={<AppPlaceholder />} />
-          <Route path="app" element={<AppPlaceholder />} />
-          <Route path="app/teman" element={<AppPlaceholder />} />
-          <Route path="app/galeri" element={<AppPlaceholder />} />
-          <Route path="app/galeri/:id" element={<AppPlaceholder />} />
-          <Route path="app/pengaturan" element={<AppPlaceholder />} />
+          <Route path="masuk" element={<AppAccount />} />
+          <Route path="daftar" element={<AppAccount />} />
+          <Route path="app" element={<AppAccount />} />
+          <Route path="app/teman" element={<AppAccount />} />
+          <Route path="app/galeri" element={<AppAccount />} />
+          <Route path="app/galeri/:id" element={<AppAccount />} />
+          <Route path="app/pengaturan" element={<AppAccount />} />
           <Route path="g/:slug" element={<SharePlaceholder />} />
           <Route path="admin" element={<AdminPlaceholder />} />
           <Route path="syarat" element={<Legal slug="syarat" />} />

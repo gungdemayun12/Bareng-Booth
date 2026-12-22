@@ -1245,6 +1245,71 @@ export function drawBorder(
       ctx.stroke()
       break
     }
+    case 'velvet-crimson': {
+      const inset = minDim * 0.02
+      ctx.strokeStyle = '#9e1c2f'
+      ctx.lineWidth = Math.max(3, minDim * 0.014)
+      ctx.beginPath()
+      ctx.roundRect(inset, inset, width - inset * 2, height - inset * 2, minDim * 0.024)
+      ctx.stroke()
+      ctx.strokeStyle = '#d4af6a'
+      ctx.lineWidth = Math.max(1, minDim * 0.0025)
+      ctx.beginPath()
+      ctx.roundRect(
+        inset + minDim * 0.012,
+        inset + minDim * 0.012,
+        width - (inset + minDim * 0.012) * 2,
+        height - (inset + minDim * 0.012) * 2,
+        minDim * 0.018,
+      )
+      ctx.stroke()
+      break
+    }
+    case 'pastel-scallop': {
+      const h = minDim * 0.048
+      paintLace(ctx, 0, 0, width, h, '#ffd9e8')
+      ctx.save()
+      ctx.translate(width, height)
+      ctx.rotate(Math.PI)
+      paintLace(ctx, 0, 0, width, h, '#ffd9e8')
+      ctx.restore()
+      break
+    }
+    case 'silver-corner': {
+      const inset = minDim * 0.024
+      const arm = minDim * 0.08
+      ctx.strokeStyle = '#b9c4d4'
+      ctx.lineWidth = Math.max(2, minDim * 0.006)
+      ctx.lineCap = 'round'
+      for (const [x0, y0, dx, dy] of [
+        [inset, inset, 1, 1],
+        [width - inset, inset, -1, 1],
+        [inset, height - inset, 1, -1],
+        [width - inset, height - inset, -1, -1],
+      ] as const) {
+        ctx.beginPath()
+        ctx.moveTo(x0, y0 + dy * arm)
+        ctx.lineTo(x0, y0)
+        ctx.lineTo(x0 + dx * arm, y0)
+        ctx.stroke()
+      }
+      break
+    }
+    case 'cinema-frame': {
+      const bar = minDim * 0.044
+      ctx.fillStyle = '#14121b'
+      ctx.fillRect(0, 0, width, bar)
+      ctx.fillRect(0, height - bar, width, bar)
+      ctx.strokeStyle = '#d4af6a'
+      ctx.lineWidth = Math.max(1, minDim * 0.0025)
+      ctx.beginPath()
+      ctx.moveTo(0, bar)
+      ctx.lineTo(width, bar)
+      ctx.moveTo(0, height - bar)
+      ctx.lineTo(width, height - bar)
+      ctx.stroke()
+      break
+    }
     default:
       break
   }

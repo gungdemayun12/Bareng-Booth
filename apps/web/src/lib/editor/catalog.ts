@@ -430,6 +430,46 @@ export const BACKGROUNDS: BackgroundDef[] = [
     angle: 45,
     scale: 0.9,
   }),
+  {
+    id: 'champagne-cream',
+    name: 'Champagne Cream',
+    category: 'hangat',
+    preview: 'linear-gradient(155deg,#faf4ea,#eadbc5)',
+    paint: linear('#faf4ea', '#eadbc5', 155),
+  },
+  {
+    id: 'velvet-navy',
+    name: 'Velvet Navy',
+    category: 'gelap',
+    preview: 'linear-gradient(160deg,#121a30,#23335c)',
+    paint: linear('#121a30', '#23335c', 160),
+  },
+  {
+    id: 'blush-grad',
+    name: 'Blush Lembut',
+    category: 'ceria',
+    preview: 'linear-gradient(150deg,#fff2f6,#ffd4e3)',
+    paint: linear('#fff2f6', '#ffd4e3', 150),
+  },
+  {
+    id: 'sage-mist',
+    name: 'Sage Mist',
+    category: 'sejuk',
+    preview: 'linear-gradient(160deg,#e4ede5,#c8dac9)',
+    paint: linear('#e4ede5', '#c8dac9', 160),
+  },
+  patternBackground('pola-gingham-lavender', 'Gingham lavender', 'sejuk', {
+    kind: 'gingham',
+    base: '#ffffff',
+    color: PALETTE.lavender,
+    scale: 1.05,
+  }),
+  patternBackground('pola-grid-studio', 'Grid studio', 'netral', {
+    kind: 'grid',
+    base: '#faf8f5',
+    color: '#e6dfd5',
+    scale: 0.9,
+  }),
 ]
 
 export const BACKGROUND_MAP = Object.fromEntries(
@@ -561,6 +601,30 @@ export const BORDERS: BorderDef[] = [
     name: 'Holo Chrome',
     description: 'Bingkai gradasi metalik perak dan pastel Y2K',
     preview: 'linear-gradient(135deg,#a8d8ff,#f6d1ff,#9be8d8)',
+  },
+  {
+    id: 'velvet-crimson',
+    name: 'Beludru Merah Emas',
+    description: 'Garis merah marun dengan bingkai emas tipis di dalam',
+    preview: '#9e1c2f',
+  },
+  {
+    id: 'pastel-scallop',
+    name: 'Renda Pink',
+    description: 'Renda bergelombang pink pastel di tepi atas dan bawah',
+    preview: '#ffd9e8',
+  },
+  {
+    id: 'silver-corner',
+    name: 'Sudut Perak',
+    description: 'Siku metalik perak minimalis di empat sudut',
+    preview: '#eef2f7',
+  },
+  {
+    id: 'cinema-frame',
+    name: 'Layar Sinema',
+    description: 'Pita hitam bioskop dengan garis emas tipis di atas dan bawah',
+    preview: '#14121b',
   },
 ]
 

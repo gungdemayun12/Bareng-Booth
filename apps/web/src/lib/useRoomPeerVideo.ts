@@ -4,8 +4,15 @@ import type { RtcSignalMessage } from './useRoomSocket'
 
 export type PeerVideoStatus = 'idle' | 'connecting' | 'connected' | 'failed'
 
+interface IceServerEntry {
+  urls: string | string[]
+  username?: string
+  credential?: string
+}
+
 interface UseRoomPeerVideoOptions {
   enabled: boolean
+  roomCode: string | null
   selfKey: string | null
   partnerKey: string | null
   partnerOnline: boolean
@@ -14,19 +21,14 @@ interface UseRoomPeerVideoOptions {
   subscribeRtc: (listener: (msg: RtcSignalMessage) => void) => () => void
 }
 
-const RTC_CONFIG: RTCConfiguration = {
-  iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-  ],
-}
+const DEFAULT_ICE_SERVERS: IceServerEntry[] = [
+  { urls: 'stun:stun.cloudflare.com:3478' },
+  { urls: 'stun:stun.l.google.com:19302' },
+]
 
-/**
- * Mengelola koneksi WebRTC peer-to-peer untuk menampilkan pratinjau kamera pasangan
- * secara real-time berdampingan di lobby dan saat sesi jepret.
- */
 export function useRoomPeerVideo({
   enabled,
+  roomCode,
   selfKey,
   partnerKey,
   partnerOnline,
@@ -36,13 +38,44 @@ export function useRoomPeerVideo({
 }: UseRoomPeerVideoOptions): { remoteStream: MediaStream | null; peerStatus: PeerVideoStatus } {
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null)
   const [peerStatus, setPeerStatus] = useState<PeerVideoStatus>('idle')
-
+  const [iceServers, setIceServers] = useState<IceServerEntry[]>([])
   const pcRef = useRef<RTCPeerConnection | null>(null)
   const makingOfferRef = useRef(false)
   const ignoreOfferRef = useRef(false)
   const pendingIceRef = useRef<RTCIceCandidateInit[]>([])
   const localStreamRef = useRef<MediaStream | null>(localStream)
   localStreamRef.current = localStream
+
+  // Ambil kredensial ICE/TURN dari server saat roomCode atau enabled berubah
+  useEffect(() => {
+    let cancelled = false
+    async function fetchIceServers() {
+      if (!enabled || !roomCode) {
+        setIceServers([])
+        return
+      }
+      try {
+        const res = await fetch(`/api/rooms/${encodeURIComponent(roomCode)}/turn`)
+        if (!res.ok) {
+          setIceServers(DEFAULT_ICE_SERVERS)
+          return
+        }
+        const json = await res.json()
+        const servers = json?.iceServers
+        if (Array.isArray(servers) && servers.length > 0) {
+          setIceServers(servers as IceServerEntry[])
+        } else {
+          setIceServers(DEFAULT_ICE_SERVERS)
+        }
+      } catch {
+        setIceServers(DEFAULT_ICE_SERVERS)
+      }
+    }
+    fetchIceServers()
+    return () => {
+      cancelled = true
+    }
+  }, [enabled, roomCode])
 
   useEffect(() => {
     if (!enabled || !selfKey || !partnerKey || !partnerOnline) {
@@ -62,12 +95,13 @@ export function useRoomPeerVideo({
     }
 
     const polite = selfKey < partnerKey
-    const pc = new RTCPeerConnection(RTC_CONFIG)
+    const config: RTCConfiguration = {
+      iceServers: iceServers.length > 0 ? iceServers : DEFAULT_ICE_SERVERS,
+    }
+    const pc = new RTCPeerConnection(config)
     pcRef.current = pc
     setPeerStatus('connecting')
 
-    // Selalu siapkan transceiver sendrecv agar jalur video dua arah siap
-    // meskipun kamera lokal baru dinyalakan beberapa detik setelah bergabung.
     const videoTransceiver = pc.addTransceiver('video', { direction: 'sendrecv' })
 
     const syncLocalTrack = (stream: MediaStream | null) => {
@@ -170,7 +204,6 @@ export function useRoomPeerVideo({
           // Abaikan error signaling sementara
         }
       })()
-    })
 
     // Inisiasi offer awal dari pihak polite jika belum ada negosiasi
     if (polite) {
@@ -184,14 +217,16 @@ export function useRoomPeerVideo({
       pendingIceRef.current = []
       setRemoteStream(null)
     }
-  }, [enabled, selfKey, partnerKey, partnerOnline, send, subscribeRtc])
+  }, [enabled, selfKey, partnerKey, partnerOnline, send, subscribeRtc, iceServers])
 
   // Ganti track video lokal di transceiver sendrecv tanpa perlu memutus koneksi
   useEffect(() => {
     const pc = pcRef.current
     if (!pc || !localStream) return
     const videoTrack = localStream.getVideoTracks()[0] ?? null
-    const videoTransceiver = pc.getTransceivers().find((t) => t.sender.track?.kind === 'video' || t.receiver.track?.kind === 'video')
+    const videoTransceiver = pc.getTransceivers().find(
+      (t) => t.sender.track?.kind === 'video' || t.receiver.track?.kind === 'video',
+    )
     if (videoTransceiver) {
       void videoTransceiver.sender.replaceTrack(videoTrack).catch(() => undefined)
     }

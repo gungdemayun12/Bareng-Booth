@@ -352,6 +352,7 @@ export function RoomLobby() {
 
   const { remoteStream, peerStatus } = useRoomPeerVideo({
     enabled: cameraNeeded && Boolean(self?.key),
+    roomCode: code,
     selfKey: self?.key ?? null,
     partnerKey: partner?.key ?? null,
     partnerOnline: Boolean(partner?.online),

@@ -1,4 +1,4 @@
-﻿import { DurableObject } from 'cloudflare:workers'
+import { DurableObject } from 'cloudflare:workers'
 import { ZodError } from 'zod'
 import {
   ClientWsMessageSchema,

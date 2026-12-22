@@ -29,7 +29,16 @@
   ],
   // R2 opsional: tanpa binding ini foto sesi disimpan di tabel D1 `photo_blobs`.
   // Setelah R2 aktif, buat bucket `barengbooth-public` & `barengbooth-private` lalu pasang lagi di sini.
-  "r2_buckets": [],
+  "r2_buckets": [
+    {
+      "binding": "BUCKET_PUBLIC",
+      "bucket_name": "barengbooth-public"
+    },
+    {
+      "binding": "BUCKET_PRIVATE",
+      "bucket_name": "barengbooth-private"
+    }
+  ],
   "durable_objects": {
     "bindings": [
       {

@@ -100,12 +100,12 @@ const faqs = [
     a: 'Tidak. Kamu bisa membuat room sebagai tamu dan langsung foto. Akun Google nanti dipakai untuk menyimpan galeri lebih lama dan menambah teman.',
   },
   {
-    q: 'Ada panggilan video di dalam room?',
-    a: 'Belum. Room berjalan tanpa panggilan video: cukup kode room yang sama dan kamera masing-masing. Kalian tetap melihat hitung mundur dan progres unggahan pasangan secara langsung.',
+    q: 'Bisa lihat wajah teman saat foto di dalam room?',
+    a: 'Bisa. Begitu pasanganmu masuk ke room yang sama, kamera kalian tampil berdampingan secara langsung (live preview) sehingga kalian bisa mengatur pose bareng sebelum dan saat hitung mundur.',
   },
   {
     q: 'Fotoku dikirim ke mana?',
-    a: 'Di studio solo, foto diproses dan disimpan di perangkatmu sendiri. Di room berdua, foto hanya tersedia selama sesi room dan dihapus otomatis setelah 7 hari.',
+    a: 'Di studio solo, foto diproses di perangkatmu sendiri. Di room berdua, foto sesi dihapus otomatis setelah 2 hari (atau bisa kamu simpan hingga 90 hari ke Galeri Akun Google).',
   },
   {
     q: 'Bisa dipakai di HP?',

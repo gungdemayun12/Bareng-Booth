@@ -93,6 +93,29 @@ export default {
             )
             deletedPhotos = removedIds.length
           }
+
+          // Bersihkan item galeri yang sudah kedaluwarsa atau dihapus.
+          const expiredGallery = await env.DB.prepare(
+            'SELECT id, r2_key FROM gallery WHERE expires_at <= ? OR deleted_at IS NOT NULL LIMIT 200',
+          )
+            .bind(now)
+            .all<{ id: string; r2_key: string }>()
+          const galRows = expiredGallery.results ?? []
+          const removedGalIds: string[] = []
+          for (const row of galRows) {
+            try {
+              await deletePhoto(env, row.r2_key)
+              removedGalIds.push(row.id)
+            } catch {
+              failedObjects += 1
+            }
+          }
+          if (removedGalIds.length > 0) {
+            await env.DB.batch(
+              removedGalIds.map((id) => env.DB.prepare('DELETE FROM gallery WHERE id = ?').bind(id)),
+            )
+            deletedPhotos += removedGalIds.length
+          }
         } catch (error) {
           console.error('Cron cleanup foto kedaluwarsa gagal', error)
         }

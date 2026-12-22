@@ -17,6 +17,42 @@ import { resolveParticipantSecret, signParticipantToken } from '../lib/tokens'
 
 export const rooms = new Hono<{ Bindings: Env }>()
 
+type IpWindow = { windowStart: number; count: number }
+const createIpWindows = new Map<string, IpWindow>()
+const joinIpWindows = new Map<string, IpWindow>()
+
+function checkIpRateLimit(
+  store: Map<string, IpWindow>,
+  ip: string,
+  limit: number,
+  windowMs: number,
+  message: string,
+): void {
+  const now = Date.now()
+  if (store.size > 1000) {
+    for (const [key, entry] of store) {
+      if (now - entry.windowStart >= windowMs) store.delete(key)
+    }
+  }
+  const current = store.get(ip)
+  if (!current || now - current.windowStart >= windowMs) {
+    store.set(ip, { windowStart: now, count: 1 })
+    return
+  }
+  current.count += 1
+  if (current.count > limit) {
+    throw new AppError('RATE_LIMITED', message)
+  }
+}
+
+function clientIp(c: { req: { header: (name: string) => string | undefined } }): string {
+  return (
+    c.req.header('cf-connecting-ip') ||
+    c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ||
+    'unknown'
+  )
+}
+
 async function readJson(c: { req: { json: () => Promise<unknown> } }): Promise<unknown> {
   try {
     return await c.req.json()
@@ -35,6 +71,13 @@ function toRoomStatus(value: string): RoomStatus {
 
 /** POST /api/rooms : buat room baru (tamu atau user login). */
 rooms.post('/', async (c) => {
+  checkIpRateLimit(
+    createIpWindows,
+    clientIp(c),
+    15,
+    60 * 60 * 1000,
+    'Terlalu banyak membuat room dalam waktu singkat. Coba lagi nanti.',
+  )
   const input = CreateRoomInputSchema.parse(await readJson(c))
   const db = createDb(c.env.DB)
   const now = Date.now()
@@ -131,6 +174,41 @@ rooms.post('/', async (c) => {
   return ok(c, data, 201)
 })
 
+/** GET /api/rooms/:code/turn : kredensial ICE/TURN untuk WebRTC (Cloudflare Calls bila tersedia). */
+type IceServerEntry = { urls: string | string[]; username?: string; credential?: string }
+
+rooms.get('/:code/turn', async (c) => {
+  RoomCodeSchema.parse(c.req.param('code'))
+  const fallback: IceServerEntry[] = [
+    { urls: 'stun:stun.cloudflare.com:3478' },
+    { urls: 'stun:stun.l.google.com:19302' },
+  ]
+  const keyId = c.env.TURN_KEY_ID
+  const apiToken = c.env.TURN_KEY_API_TOKEN
+  if (!keyId || !apiToken) {
+    return ok(c, { iceServers: fallback })
+  }
+  try {
+    const ttl = Number(c.env.TURN_CREDENTIAL_TTL ?? '3600') || 3600
+    const res = await fetch(
+      `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(keyId)}/credentials/generate-ice-servers`,
+      {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${apiToken}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ ttl }),
+      },
+    )
+    if (!res.ok) return ok(c, { iceServers: fallback })
+    const json = (await res.json()) as { iceServers?: IceServerEntry[] }
+    return ok(c, { iceServers: json.iceServers && json.iceServers.length > 0 ? json.iceServers : fallback })
+  } catch {
+    return ok(c, { iceServers: fallback })
+  }
+})
+
 /** GET /api/rooms/:code : pratinjau room sebelum join. */
 rooms.get('/:code', async (c) => {
   const code = RoomCodeSchema.parse(c.req.param('code'))
@@ -163,6 +241,13 @@ rooms.get('/:code', async (c) => {
 
 /** POST /api/rooms/:code/join : gabung room sebagai tamu. */
 rooms.post('/:code/join', async (c) => {
+  checkIpRateLimit(
+    joinIpWindows,
+    clientIp(c),
+    40,
+    15 * 60 * 1000,
+    'Terlalu banyak percobaan gabung room. Tunggu sebentar lalu coba lagi.',
+  )
   const code = RoomCodeSchema.parse(c.req.param('code'))
   const input = JoinRoomInputSchema.parse(await readJson(c))
   const db = createDb(c.env.DB)

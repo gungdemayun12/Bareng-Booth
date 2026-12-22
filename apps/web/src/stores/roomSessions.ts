@@ -31,8 +31,8 @@ export const useRoomSessions = create<RoomSessionsState>()(
     }),
     {
       name: 'barengbooth.rooms',
-      storage: createJSONStorage(() => sessionStorage),
-      version: 1,
+      storage: createJSONStorage(() => localStorage),
+      version: 2,
     },
   ),
 )

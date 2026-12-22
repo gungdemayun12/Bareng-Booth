@@ -657,6 +657,8 @@ export class RoomDO extends DurableObject<Env> {
           throw new AppError('BAD_REQUEST', 'Host tidak bisa mengeluarkan diri sendiri.')
         const target = this.findSocket(msg.payload.key)
         if (!target) throw new AppError('NOT_FOUND', 'Peserta tidak ditemukan.')
+        this.sql.exec('DELETE FROM participants WHERE key = ?', msg.payload.key)
+        await this.markParticipantLeftD1(msg.payload.key)
         this.send(target, 'kicked', { reason: 'host_kicked' })
         try {
           target.close(4003, 'Dikeluarkan oleh host')
@@ -678,6 +680,9 @@ export class RoomDO extends DurableObject<Env> {
         break
       }
       case 'leave': {
+        this.sql.exec('DELETE FROM participants WHERE key = ?', att.key)
+        await this.markParticipantLeftD1(att.key)
+        this.broadcast('participant.left', { key: att.key, reason: 'left' }, att.key)
         ws.close(1000, 'Keluar dari room')
         break
       }
@@ -762,6 +767,7 @@ export class RoomDO extends DurableObject<Env> {
     })
     this.broadcast('participant.joined', { participant: self }, att.key)
     this.scheduleAlarm()
+    await this.markParticipantRejoinedD1(identity.key)
     await this.updateRoomD1(this.roomStatus, false)
   }
 
@@ -1052,9 +1058,40 @@ export class RoomDO extends DurableObject<Env> {
     this.ctx.storage.setAlarm(Date.now() + ROOM_CLEANUP_AFTER_MS)
   }
 
+  private async markParticipantLeftD1(participantKey: string): Promise<void> {
+    const roomId = this.roomId
+    if (!roomId) return
+    const now = Date.now()
+    try {
+      await this.env.DB.prepare(
+        'UPDATE room_participants SET left_at = ?, last_seen_at = ? WHERE room_id = ? AND participant_key = ?',
+      )
+        .bind(now, now, roomId, participantKey)
+        .run()
+    } catch (error) {
+      console.error('RoomDO: gagal memperbarui left_at peserta di D1', error)
+    }
+  }
+
+  private async markParticipantRejoinedD1(participantKey: string): Promise<void> {
+    const roomId = this.roomId
+    if (!roomId) return
+    const now = Date.now()
+    try {
+      await this.env.DB.prepare(
+        'UPDATE room_participants SET left_at = NULL, last_seen_at = ? WHERE room_id = ? AND participant_key = ?',
+      )
+        .bind(now, roomId, participantKey)
+        .run()
+    } catch (error) {
+      console.error('RoomDO: gagal memulihkan left_at peserta di D1', error)
+    }
+  }
+
   private markOffline(key: string): void {
     this.sql.exec('UPDATE participants SET online = 0, ready = 0 WHERE key = ?', key)
     this.broadcast('participant.left', { key, reason: 'disconnected' })
+    void this.markParticipantLeftD1(key)
     if (this.hostKey === key) {
       const successors = this.listParticipants().filter((p) => p.key !== key && p.online)
       const next = successors[0]

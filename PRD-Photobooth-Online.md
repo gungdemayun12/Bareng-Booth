@@ -1,5 +1,8 @@
 # PRD — BarengBooth: Photobooth Online Gratis untuk Semua & Pejuang LDR
 
+> **WAJIB DIBACA SEBELUM MULAI KERJA: PUSH DAN DEPLOY SAMPAI LIVE**
+> Setiap perubahan wajib diuji di lokal, lalu di-build, di-deploy ke Cloudflare, di-commit, dan di-push ke GitHub sampai live di https://barengbooth.zenvara.workers.dev. Jangan berhenti di localhost. Urutan lengkap, aturan keamanan, dan checklist ada di [CATATAN-DEPLOY-LIVE.md](./CATATAN-DEPLOY-LIVE.md).
+
 > **Nama kerja produk:** BarengBooth (bisa diganti — lihat §22 Pertanyaan Terbuka)
 > **Jenis dokumen:** Product Requirements Document (PRD) + Rencana Teknis + Task List
 > **Versi:** 1.0 — 20 Desember 2026

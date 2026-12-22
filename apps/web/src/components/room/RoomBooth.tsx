@@ -1,10 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { Camera, Check, TriangleAlert } from 'lucide-react'
 import {
   LIMITS,
   getLayoutById,
-  type ClientPayload,
-  type ClientWsMessageType,
   type Participant,
 } from '@barengbooth/shared'
 import { Button } from '@/components/Button'
@@ -17,9 +15,9 @@ import { cn } from '@/lib/cn'
 import { filterCss } from '@/lib/editor/catalog'
 import { captureVideoFrame } from '@/lib/image'
 import { COMPOSITION_META } from '@/lib/room/composition'
-import { useRoomPeerVideo } from '@/lib/useRoomPeerVideo'
-import type { RtcSignalMessage, ScheduledSessionState, ShotStatusState } from '@/lib/useRoomSocket'
-import { useCamera } from '@/lib/useCamera'
+import type { PeerVideoStatus } from '@/lib/useRoomPeerVideo'
+import type { ScheduledSessionState, ShotStatusState } from '@/lib/useRoomSocket'
+import type { CameraController } from '@/lib/useCamera'
 
 type UploadState = 'uploading' | 'done' | 'error' | 'missed'
 
@@ -51,8 +49,10 @@ export interface RoomBoothProps {
   shotStatuses: Record<number, ShotStatusState>
   getServerNow: () => number
   isHost: boolean
-  send: <T extends ClientWsMessageType>(type: T, payload: ClientPayload<T>) => boolean
-  subscribeRtc: (listener: (msg: RtcSignalMessage) => void) => () => void
+  localVideoRef: RefObject<HTMLVideoElement | null>
+  camera: CameraController
+  remoteStream: MediaStream | null
+  peerStatus: PeerVideoStatus
   onCancelSession: () => void
 }
 
@@ -65,12 +65,12 @@ export function RoomBooth({
   shotStatuses,
   getServerNow,
   isHost,
-  send,
-  subscribeRtc,
+  localVideoRef: videoRef,
+  camera,
+  remoteStream,
+  peerStatus,
   onCancelSession,
 }: RoomBoothProps) {
-  const videoRef = useRef<HTMLVideoElement | null>(null)
-  const camera = useCamera(videoRef)
   const layout = getLayoutById(session.config.layoutId)
   const shots = session.shots
 
@@ -101,8 +101,8 @@ export function RoomBooth({
   const startCamera = camera.start
 
   useEffect(() => {
-    void startCamera()
-  }, [startCamera])
+    if (camera.status === 'idle') void startCamera()
+  }, [camera.status, startCamera])
 
   useEffect(() => {
     const onVisibility = () => setTabHidden(document.hidden)
@@ -233,15 +233,6 @@ export function RoomBooth({
     participants.find((participant) => participant.key !== selfKey && participant.online) ??
     participants.find((participant) => participant.key !== selfKey) ??
     null
-  const { remoteStream, peerStatus } = useRoomPeerVideo({
-    enabled: true,
-    selfKey,
-    partnerKey: partner?.key ?? null,
-    partnerOnline: Boolean(partner?.online),
-    localStream: camera.stream,
-    send,
-    subscribeRtc,
-  })
   const partnerUploaded = (index: number): boolean => {
     if (!partner) return false
     return shotStatuses[index]?.uploaded.includes(partner.key) ?? false
@@ -284,6 +275,7 @@ export function RoomBooth({
         <div className="flex min-w-0 flex-col gap-5">
           <DualCameraStage
             localVideoRef={videoRef}
+            localStream={camera.stream}
             cameraStatus={camera.status}
             cameraMessage={camera.message}
             onStartCamera={() => void camera.start()}

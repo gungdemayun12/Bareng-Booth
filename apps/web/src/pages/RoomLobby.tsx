@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowRight,
@@ -43,9 +43,9 @@ import { cn } from '@/lib/cn'
 import { COMPOSITION_META } from '@/lib/room/composition'
 import { roomShareUrl } from '@/lib/roomCode'
 import { usePageTitle } from '@/lib/usePageTitle'
-import { useRoomPeerVideo } from '@/lib/useRoomPeerVideo'
+import { useRoomPeerVideo, type PeerVideoStatus } from '@/lib/useRoomPeerVideo'
 import { useRoomSocket, type RoomConnectionStatus } from '@/lib/useRoomSocket'
-import { useCamera } from '@/lib/useCamera'
+import { useCamera, type CameraController } from '@/lib/useCamera'
 import { useRoomSession, useRoomSessions } from '@/stores/roomSessions'
 
 const STATUS_LABEL: Record<RoomConnectionStatus, string> = {
@@ -83,42 +83,26 @@ interface RestoredResult {
 function LobbyCameraCheck({
   className,
   stepLabel,
-  selfKey,
+  localVideoRef,
+  camera,
   selfName,
   partner,
   mirror,
   filterCssValue,
-  send,
-  subscribeRtc,
+  remoteStream,
+  peerStatus,
 }: {
   className?: string
   stepLabel: string
-  selfKey: string | null
+  localVideoRef: RefObject<HTMLVideoElement | null>
+  camera: CameraController
   selfName: string
   partner: Participant | null
   mirror: boolean
   filterCssValue?: string
-  send: ReturnType<typeof useRoomSocket>['send']
-  subscribeRtc: ReturnType<typeof useRoomSocket>['subscribeRtc']
+  remoteStream: MediaStream | null
+  peerStatus: PeerVideoStatus
 }) {
-  const videoRef = useRef<HTMLVideoElement | null>(null)
-  const camera = useCamera(videoRef)
-  const startCamera = camera.start
-
-  useEffect(() => {
-    void startCamera()
-  }, [startCamera])
-
-  const { remoteStream, peerStatus } = useRoomPeerVideo({
-    enabled: Boolean(selfKey),
-    selfKey,
-    partnerKey: partner?.key ?? null,
-    partnerOnline: Boolean(partner?.online),
-    localStream: camera.stream,
-    send,
-    subscribeRtc,
-  })
-
   const live = camera.status === 'live'
 
   return (
@@ -136,7 +120,8 @@ function LobbyCameraCheck({
       </div>
 
       <DualCameraStage
-        localVideoRef={videoRef}
+        localVideoRef={localVideoRef}
+        localStream={camera.stream}
         cameraStatus={camera.status}
         cameraMessage={camera.message}
         onStartCamera={() => void camera.start()}
@@ -336,6 +321,10 @@ export function RoomLobby() {
   const selfReady = pendingReady ?? self?.ready ?? false
   const isHost = self?.role === 'host'
   const participants = snapshot?.participants ?? []
+  const partner =
+    participants.find((participant) => participant.key !== self?.key && participant.online) ??
+    participants.find((participant) => participant.key !== self?.key) ??
+    null
   const onlineParticipants = participants.filter((participant) => participant.online)
   const onlineCount = onlineParticipants.length
   const allReady =
@@ -344,6 +333,31 @@ export function RoomLobby() {
       participant.key === self?.key ? selfReady : participant.ready,
     )
   const config = snapshot?.config
+  const completedView = complete ?? restored
+  const cameraNeeded = Boolean(entry && !closedReason && !completedView)
+
+  const localVideoRef = useRef<HTMLVideoElement | null>(null)
+  const camera = useCamera(localVideoRef)
+  const startCamera = camera.start
+  const stopCamera = camera.stop
+
+  useEffect(() => {
+    if (cameraNeeded) {
+      if (camera.status === 'idle') void startCamera()
+    } else if (camera.status !== 'idle') {
+      stopCamera()
+    }
+  }, [cameraNeeded, camera.status, startCamera, stopCamera])
+
+  const { remoteStream, peerStatus } = useRoomPeerVideo({
+    enabled: cameraNeeded && Boolean(self?.key),
+    selfKey: self?.key ?? null,
+    partnerKey: partner?.key ?? null,
+    partnerOnline: Boolean(partner?.online),
+    localStream: camera.stream,
+    send,
+    subscribeRtc,
+  })
   const shareUrl = roomShareUrl(code, entry?.shareUrl)
   const waText = `Ayo foto bareng di BarengBooth. Buka ${shareUrl} atau masukkan kode room ${code}.`
   const waHref = `https://wa.me/?text=${encodeURIComponent(waText)}`
@@ -414,8 +428,10 @@ export function RoomLobby() {
         shotStatuses={shotStatuses}
         getServerNow={getServerNow}
         isHost={isHost}
-        send={send}
-        subscribeRtc={subscribeRtc}
+        localVideoRef={localVideoRef}
+        camera={camera}
+        remoteStream={remoteStream}
+        peerStatus={peerStatus}
         onCancelSession={() => {
           const sent = send('session.cancel', {})
           if (!sent) {
@@ -426,7 +442,6 @@ export function RoomLobby() {
     )
   }
 
-  const completedView = complete ?? restored
   if (completedView && self) {
     return (
       <RoomResults
@@ -662,24 +677,21 @@ export function RoomLobby() {
             </Card>
 
             <LobbyCameraCheck
-              className={isHost ? 'order-3' : 'order-1'}
-              stepLabel={`${isHost ? 'Langkah 3' : 'Langkah 1'} · Cek kamera berdua`}
-              selfKey={self?.key ?? null}
+              className="order-1 lg:order-1"
+              stepLabel={`${isHost ? 'Langkah 1' : 'Langkah 1'} · Pratinjau kamera berdua`}
+              localVideoRef={localVideoRef}
+              camera={camera}
               selfName={self?.displayName ?? 'Kamu'}
-              partner={
-                participants.find((participant) => participant.key !== self?.key && participant.online) ??
-                participants.find((participant) => participant.key !== self?.key) ??
-                null
-              }
+              partner={partner}
               mirror={config?.mirror ?? true}
               filterCssValue={
                 config && config.filterId !== 'original' ? filterCss(config.filterId) : undefined
               }
-              send={send}
-              subscribeRtc={subscribeRtc}
+              remoteStream={remoteStream}
+              peerStatus={peerStatus}
             />
 
-            <Card className={`${isHost ? 'order-4' : 'order-2'} lg:order-1`}>
+            <Card className={`${isHost ? 'order-4' : 'order-2'} lg:order-2`}>
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-coral-deep">
                 {isHost ? 'Langkah 4' : 'Langkah 2'} · Siap dan mulai
               </p>

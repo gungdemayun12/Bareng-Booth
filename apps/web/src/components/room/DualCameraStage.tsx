@@ -6,6 +6,7 @@ import type { PeerVideoStatus } from '@/lib/useRoomPeerVideo'
 
 interface DualCameraStageProps {
   localVideoRef: RefObject<HTMLVideoElement | null>
+  localStream?: MediaStream | null
   cameraStatus: CameraStatus
   cameraMessage: string | null
   onStartCamera: () => void
@@ -23,6 +24,7 @@ interface DualCameraStageProps {
 
 export function DualCameraStage({
   localVideoRef,
+  localStream = null,
   cameraStatus,
   cameraMessage,
   onStartCamera,
@@ -40,13 +42,26 @@ export function DualCameraStage({
   const remoteVideoRef = useRef<HTMLVideoElement | null>(null)
 
   useEffect(() => {
-    const video = remoteVideoRef.current
-    if (!video) return
-    if (remoteStream) {
-      video.srcObject = remoteStream
+    const video = localVideoRef.current
+    if (!video || !localStream) return
+    if (video.srcObject !== localStream) {
+      video.srcObject = localStream
       video.playsInline = true
       video.muted = true
       void video.play().catch(() => undefined)
+    }
+  }, [localVideoRef, localStream])
+
+  useEffect(() => {
+    const video = remoteVideoRef.current
+    if (!video) return
+    if (remoteStream) {
+      if (video.srcObject !== remoteStream) {
+        video.srcObject = remoteStream
+        video.playsInline = true
+        video.muted = true
+        void video.play().catch(() => undefined)
+      }
     } else {
       video.srcObject = null
     }

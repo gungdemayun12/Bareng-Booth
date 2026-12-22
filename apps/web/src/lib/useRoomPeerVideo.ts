@@ -66,20 +66,16 @@ export function useRoomPeerVideo({
     pcRef.current = pc
     setPeerStatus('connecting')
 
-    const syncLocalTracks = (stream: MediaStream | null) => {
-      const senders = pc.getSenders()
+    // Selalu siapkan transceiver sendrecv agar jalur video dua arah siap
+    // meskipun kamera lokal baru dinyalakan beberapa detik setelah bergabung.
+    const videoTransceiver = pc.addTransceiver('video', { direction: 'sendrecv' })
+
+    const syncLocalTrack = (stream: MediaStream | null) => {
       const videoTrack = stream?.getVideoTracks()[0] ?? null
-      const videoSender = senders.find((sender) => sender.track?.kind === 'video')
-      if (videoSender) {
-        void videoSender.replaceTrack(videoTrack)
-      } else if (videoTrack && stream) {
-        pc.addTrack(videoTrack, stream)
-      }
+      void videoTransceiver.sender.replaceTrack(videoTrack).catch(() => undefined)
     }
 
-    if (localStreamRef.current) {
-      syncLocalTracks(localStreamRef.current)
-    }
+    syncLocalTrack(localStreamRef.current)
 
     const sendOffer = async () => {
       if (makingOfferRef.current) return
@@ -134,11 +130,6 @@ export function useRoomPeerVideo({
       }
     }
 
-    // Inisiasi offer awal jika belum ada track agar jalur koneksi tetap terbentuk saat pasangan siap
-    if (!localStreamRef.current) {
-      pc.addTransceiver('video', { direction: 'recvonly' })
-    }
-
     const unsubscribe = subscribeRtc((msg) => {
       if (msg.payload.from !== partnerKey) return
       void (async () => {
@@ -149,7 +140,7 @@ export function useRoomPeerVideo({
             ignoreOfferRef.current = !polite && offerCollision
             if (ignoreOfferRef.current) return
             await pc.setRemoteDescription({ type: 'offer', sdp: msg.payload.sdp })
-            syncLocalTracks(localStreamRef.current)
+            syncLocalTrack(localStreamRef.current)
             await pc.setLocalDescription()
             if (pc.localDescription?.sdp) {
               send('rtc.answer', { to: partnerKey, sdp: pc.localDescription.sdp })
@@ -172,9 +163,7 @@ export function useRoomPeerVideo({
                 pendingIceRef.current.push(msg.payload.candidate)
               }
             } catch {
-              if (!ignoreOfferRef.current) {
-                // Abaikan ICE candidate yang terlambat
-              }
+              // Abaikan ICE candidate terlambat
             }
           }
         } catch {
@@ -182,6 +171,11 @@ export function useRoomPeerVideo({
         }
       })()
     })
+
+    // Inisiasi offer awal dari pihak polite jika belum ada negosiasi
+    if (polite) {
+      void sendOffer()
+    }
 
     return () => {
       unsubscribe()
@@ -192,17 +186,14 @@ export function useRoomPeerVideo({
     }
   }, [enabled, selfKey, partnerKey, partnerOnline, send, subscribeRtc])
 
-  // Perbarui track kamera lokal ketika user baru menyalakan/mengganti kamera
+  // Ganti track video lokal di transceiver sendrecv tanpa perlu memutus koneksi
   useEffect(() => {
     const pc = pcRef.current
     if (!pc || !localStream) return
-    const videoTrack = localStream.getVideoTracks()[0]
-    if (!videoTrack) return
-    const sender = pc.getSenders().find((entry) => entry.track?.kind === 'video')
-    if (sender) {
-      void sender.replaceTrack(videoTrack)
-    } else {
-      pc.addTrack(videoTrack, localStream)
+    const videoTrack = localStream.getVideoTracks()[0] ?? null
+    const videoTransceiver = pc.getTransceivers().find((t) => t.sender.track?.kind === 'video' || t.receiver.track?.kind === 'video')
+    if (videoTransceiver) {
+      void videoTransceiver.sender.replaceTrack(videoTrack).catch(() => undefined)
     }
   }, [localStream])
 

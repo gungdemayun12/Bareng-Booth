@@ -38,11 +38,15 @@ const GALLERY_LAYOUTS: LayoutId[] = [
   'grid-2x3',
   'duo-2x1',
   'trio-3x1',
+  'quad-4x1',
   'grid-3x2',
   'strip-1x2',
   'grid-2x4',
+  'grid-4x2',
   'single-4x5',
+  'single-3x4',
   'single-9x16',
+  'single-16x9',
 ]
 
 const steps = [
@@ -67,7 +71,7 @@ const features = [
   {
     icon: Aperture,
     title: `${LAYOUTS.length} layout ala bilik foto`,
-    body: 'Dari strip 1×2 sampai strip 1×6, trio, duo, grid 2×2 sampai grid 3×3, potret 4:5, dan story 9:16.',
+    body: 'Dari strip 1×2 sampai strip 1×6, duo, trio, kuartet, grid 2×2 sampai grid 4×2, potret 3:4 dan 4:5, story 9:16, sampai lanskap 16:9.',
   },
   {
     icon: Users,

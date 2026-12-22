@@ -452,6 +452,85 @@ function BorderSwatch({ border }: { border: BorderDef | null }) {
           }}
         />
       )
+    case 'snow':
+      return (
+        <div
+          className="h-14 w-full overflow-hidden rounded-sm border border-[#bcdcff]"
+          style={{
+            backgroundColor: '#eaf4ff',
+            backgroundImage:
+              'radial-gradient(circle at 6px 6px, #ffffff 2.6px, transparent 3px), radial-gradient(circle at 18px 20px, #5ba8ff 2.2px, transparent 2.6px), radial-gradient(circle at 28px 9px, #b9a5ff 2.4px, transparent 2.8px)',
+            backgroundSize: '36px 28px',
+          }}
+        />
+      )
+    case 'lights':
+      return (
+        <div
+          className="h-14 w-full overflow-hidden rounded-sm"
+          style={{
+            backgroundColor: '#1f1b2d',
+            backgroundImage:
+              'radial-gradient(circle at 8px 6px, #ff6b5e 3px, transparent 3.4px), radial-gradient(circle at 24px 6px, #ffc857 3px, transparent 3.4px), radial-gradient(circle at 40px 6px, #57c7a3 3px, transparent 3.4px), radial-gradient(circle at 56px 6px, #5ba8ff 3px, transparent 3.4px)',
+            backgroundSize: '32px 20px',
+            backgroundRepeat: 'repeat-x',
+            backgroundPosition: '0 0',
+          }}
+        />
+      )
+    case 'candy':
+      return (
+        <div className="relative h-14 w-full overflow-hidden rounded-sm bg-[#fff8f0]">
+          <span
+            className="absolute inset-x-0 top-0 h-3"
+            style={{
+              backgroundImage: 'repeating-linear-gradient(45deg,#ff6b5e 0 5px,#fff8f0 5px 10px)',
+            }}
+          />
+          <span
+            className="absolute inset-x-0 bottom-0 h-3"
+            style={{
+              backgroundImage: 'repeating-linear-gradient(45deg,#ff6b5e 0 5px,#fff8f0 5px 10px)',
+            }}
+          />
+        </div>
+      )
+    case 'ornaments':
+      return (
+        <div className="relative h-14 w-full overflow-hidden rounded-sm bg-[#173a2c]">
+          {[
+            ['left-5', '#ff6b5e'],
+            ['left-12', '#ffc857'],
+            ['left-20', '#57c7a3'],
+            ['left-28', '#5ba8ff'],
+          ].map(([left, color]) => (
+            <span key={left}>
+              <span
+                className={`absolute ${left} top-0 h-3 w-px bg-[#ffc857]/60`}
+                aria-hidden="true"
+              />
+              <span
+                className={`absolute ${left} top-2.5 h-3 w-3 -translate-x-1/2 rounded-full`}
+                style={{ backgroundColor: color }}
+                aria-hidden="true"
+              />
+            </span>
+          ))}
+        </div>
+      )
+    case 'fireworks':
+      return (
+        <div
+          className="h-14 w-full overflow-hidden rounded-sm"
+          style={{
+            backgroundColor: '#141027',
+            backgroundImage:
+              'radial-gradient(circle at 14px 12px, #ffc857 1.8px, transparent 2.2px), radial-gradient(circle at 22px 20px, #ff6b5e 1.6px, transparent 2px), radial-gradient(circle at 6px 20px, #57c7a3 1.6px, transparent 2px), radial-gradient(circle at 22px 4px, #5ba8ff 1.6px, transparent 2px)',
+            backgroundSize: '100% 100%',
+            backgroundRepeat: 'no-repeat',
+          }}
+        />
+      )
     default:
       return <div className="h-14 w-full rounded-sm border border-[#e8dccd] bg-[#fff8f0]" />
   }

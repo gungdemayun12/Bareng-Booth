@@ -444,7 +444,7 @@ export function getBackground(id: string): BackgroundDef {
 }
 
 // ---------------------------------------------------------------------------
-// Border (12 overlay)
+// Border (17 overlay)
 // ---------------------------------------------------------------------------
 
 export interface BorderDef {
@@ -501,6 +501,36 @@ export const BORDERS: BorderDef[] = [
     name: 'Sinar ceria',
     description: 'Sinar segitiga mengarah ke dalam',
     preview: '#ffc857',
+  },
+  {
+    id: 'snow',
+    name: 'Salju',
+    description: 'Kepingan salju kecil di sekeliling tepi',
+    preview: '#eaf4ff',
+  },
+  {
+    id: 'lights',
+    name: 'Lampu hias',
+    description: 'Rentetan lampu warna di tepi atas',
+    preview: '#1f1b2d',
+  },
+  {
+    id: 'candy',
+    name: 'Permen tongkat',
+    description: 'Garis miring merah putih di tepi atas dan bawah',
+    preview: 'repeating-linear-gradient(45deg,#ff6b5e 0 6px,#fff8f0 6px 12px)',
+  },
+  {
+    id: 'ornaments',
+    name: 'Bola natal',
+    description: 'Bola menggantung rapi di tepi atas',
+    preview: '#173a2c',
+  },
+  {
+    id: 'fireworks',
+    name: 'Kembang api',
+    description: 'Ledakan kecil di sudut atas bingkai',
+    preview: '#141027',
   },
 ]
 

@@ -43,9 +43,19 @@ export type TemplateColorToken =
   | 'brown'
   | 'cream'
   | 'coral-deep'
+  | 'mint-deep'
 
 export type TemplateCategory =
-  'klasik' | 'manis' | 'ceria' | 'segar' | 'hangat' | 'retro' | 'gelap' | 'y2k'
+  | 'klasik'
+  | 'manis'
+  | 'ceria'
+  | 'segar'
+  | 'hangat'
+  | 'natal'
+  | 'tahun-baru'
+  | 'retro'
+  | 'gelap'
+  | 'y2k'
 
 export const TEMPLATE_CATEGORIES: Array<{ id: TemplateCategory; label: string }> = [
   { id: 'klasik', label: 'Klasik' },
@@ -53,6 +63,8 @@ export const TEMPLATE_CATEGORIES: Array<{ id: TemplateCategory; label: string }>
   { id: 'ceria', label: 'Ceria' },
   { id: 'segar', label: 'Segar' },
   { id: 'hangat', label: 'Hangat' },
+  { id: 'natal', label: 'Natal' },
+  { id: 'tahun-baru', label: 'Tahun Baru' },
   { id: 'retro', label: 'Retro' },
   { id: 'gelap', label: 'Gelap' },
   { id: 'y2k', label: 'Y2K' },
@@ -112,6 +124,12 @@ export type DecorationType =
   | 'smile'
   | 'note'
   | 'strawberry'
+  | 'tree'
+  | 'gift'
+  | 'snowman'
+  | 'snowflake'
+  | 'ornament'
+  | 'firework'
 
 export interface TemplateDecoration {
   type: DecorationType

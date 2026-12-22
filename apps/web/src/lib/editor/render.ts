@@ -21,16 +21,22 @@ import {
   paintConfetti,
   paintCrown,
   paintDaisy,
+  paintFirework,
   paintFlower,
+  paintGift,
   paintHeart,
   paintLace,
   paintNote,
+  paintOrnament,
   paintPattern,
   paintRainbow,
   paintSmile,
+  paintSnowflake,
+  paintSnowman,
   paintSparkle,
   paintStar,
   paintStrawberry,
+  paintTree,
 } from './frameArt'
 import {
   PALETTE,
@@ -168,6 +174,8 @@ export function resolveColor(token: EditorColorToken, accent: string): string {
       return PALETTE.coralDeep
     case 'mint':
       return PALETTE.mint
+    case 'mint-deep':
+      return PALETTE.mintDeep
     case 'sky':
       return PALETTE.sky
     case 'muted':
@@ -590,6 +598,36 @@ function drawDecoration(
       paintStrawberry(ctx, 0, 0, w, h, color)
       break
     }
+    case 'tree': {
+      spin()
+      paintTree(ctx, 0, 0, w, h, color, color2 ?? PALETTE.sun)
+      break
+    }
+    case 'gift': {
+      spin()
+      paintGift(ctx, 0, 0, w, h, color, color2 ?? PALETTE.sun)
+      break
+    }
+    case 'snowman': {
+      spin()
+      paintSnowman(ctx, 0, 0, w, h, color, color2 ?? PALETTE.coral)
+      break
+    }
+    case 'snowflake': {
+      spin()
+      paintSnowflake(ctx, 0, 0, w, h, color)
+      break
+    }
+    case 'ornament': {
+      spin()
+      paintOrnament(ctx, 0, 0, w, h, color, color2 ?? PALETTE.sun)
+      break
+    }
+    case 'firework': {
+      spin()
+      paintFirework(ctx, 0, 0, w, h, color, color2 ?? PALETTE.sun)
+      break
+    }
     case 'cloud': {
       spin()
       paintCloud(ctx, 0, 0, w, h, color)
@@ -927,6 +965,153 @@ function drawBorder(
         ctx.fill()
       }
       ctx.globalAlpha = 1
+      break
+    }
+    case 'snow': {
+      const margin = minDim * 0.038
+      const topCount = Math.max(4, Math.round((width - margin * 2) / (minDim * 0.11)))
+      const topStep = (width - margin * 2) / topCount
+      for (let index = 0; index < topCount; index += 1) {
+        const size = minDim * (index % 2 === 0 ? 0.042 : 0.03)
+        paintSnowflake(
+          ctx,
+          margin + topStep * (index + 0.5),
+          margin,
+          size,
+          size,
+          index % 3 === 0 ? PALETTE.sky : accent,
+        )
+      }
+      const sideBottom = height * 0.78
+      const sideCount = Math.max(2, Math.round((sideBottom - margin) / (minDim * 0.12)))
+      const sideStep = (sideBottom - margin) / sideCount
+      for (let index = 0; index < sideCount; index += 1) {
+        const size = minDim * (index % 2 === 0 ? 0.03 : 0.026)
+        const py = margin + sideStep * (index + 0.5)
+        paintSnowflake(ctx, margin, py, size, size, accent)
+        paintSnowflake(ctx, width - margin, py, size, size, accent)
+      }
+      break
+    }
+    case 'lights': {
+      const bulbR = minDim * 0.011
+      const strand = minDim * 0.026
+      const colors = [PALETTE.coral, PALETTE.sun, PALETTE.mint, PALETTE.sky]
+      const steps = Math.max(2, Math.round(width / (minDim * 0.09)))
+      const baseY = minDim * 0.004
+      ctx.strokeStyle = 'rgba(31,27,45,0.4)'
+      ctx.lineWidth = Math.max(1, minDim * 0.0025)
+      ctx.beginPath()
+      for (let index = 0; index <= steps; index += 1) {
+        const x = (width * index) / steps
+        const y = baseY + strand * (index % 2 === 0 ? 0.18 : 1)
+        if (index === 0) ctx.moveTo(x, y)
+        else ctx.lineTo(x, y)
+      }
+      ctx.stroke()
+      for (let index = 1; index < steps; index += 1) {
+        const x = (width * index) / steps
+        const y = baseY + strand * (index % 2 === 0 ? 0.18 : 1) + bulbR * 1.15
+        ctx.beginPath()
+        ctx.arc(x, y, bulbR, 0, TAU)
+        ctx.fillStyle = colors[index % colors.length] ?? PALETTE.coral
+        ctx.fill()
+      }
+      break
+    }
+    case 'candy': {
+      const barH = minDim * 0.032
+      const stripe = minDim * 0.022
+      for (const topY of [0, height - barH] as const) {
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(0, topY, width, barH)
+        ctx.clip()
+        ctx.fillStyle = PALETTE.paper
+        ctx.fillRect(0, topY, width, barH)
+        ctx.fillStyle = PALETTE.coral
+        for (let x = -barH; x < width + barH; x += stripe * 2) {
+          ctx.beginPath()
+          ctx.moveTo(x, topY)
+          ctx.lineTo(x + stripe, topY)
+          ctx.lineTo(x + stripe - barH, topY + barH)
+          ctx.lineTo(x - barH, topY + barH)
+          ctx.closePath()
+          ctx.fill()
+        }
+        ctx.restore()
+        ctx.strokeStyle = 'rgba(31,27,45,0.18)'
+        ctx.lineWidth = Math.max(1, minDim * 0.0018)
+        ctx.beginPath()
+        ctx.moveTo(0, topY + 0.5)
+        ctx.lineTo(width, topY + 0.5)
+        ctx.moveTo(0, topY + barH - 0.5)
+        ctx.lineTo(width, topY + barH - 0.5)
+        ctx.stroke()
+      }
+      break
+    }
+    case 'ornaments': {
+      const ballR = minDim * 0.016
+      const spacing = minDim * 0.14
+      const count = Math.max(2, Math.floor(width / spacing))
+      const step = width / count
+      const colors = [PALETTE.coral, PALETTE.mint, PALETTE.sun, PALETTE.sky]
+      for (let index = 0; index < count; index += 1) {
+        const x = step * (index + 0.5)
+        const threadEnd = minDim * 0.016
+        const cy = minDim * 0.036
+        ctx.strokeStyle = PALETTE.ink
+        ctx.lineWidth = Math.max(1, minDim * 0.0025)
+        ctx.beginPath()
+        ctx.moveTo(x, 0)
+        ctx.lineTo(x, threadEnd)
+        ctx.stroke()
+        ctx.fillStyle = colors[index % colors.length] ?? PALETTE.coral
+        ctx.beginPath()
+        ctx.roundRect(x - ballR * 0.4, threadEnd, ballR * 0.8, ballR * 0.6, ballR * 0.2)
+        ctx.fill()
+        ctx.beginPath()
+        ctx.arc(x, cy, ballR, 0, TAU)
+        ctx.fill()
+        ctx.beginPath()
+        ctx.arc(x - ballR * 0.34, cy - ballR * 0.34, ballR * 0.26, 0, TAU)
+        ctx.fillStyle = 'rgba(255,255,255,0.65)'
+        ctx.fill()
+      }
+      break
+    }
+    case 'fireworks': {
+      const burst = (
+        cx: number,
+        cy: number,
+        radius: number,
+        color: string,
+        color2: string,
+      ): void => {
+        ctx.lineCap = 'round'
+        for (let index = 0; index < 8; index += 1) {
+          const angle = (Math.PI / 4) * index + 0.2
+          ctx.strokeStyle = index % 2 === 0 ? color : color2
+          ctx.lineWidth = Math.max(1, radius * 0.12)
+          ctx.beginPath()
+          ctx.moveTo(cx + Math.cos(angle) * radius * 0.32, cy + Math.sin(angle) * radius * 0.32)
+          ctx.lineTo(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius)
+          ctx.stroke()
+          ctx.beginPath()
+          ctx.arc(
+            cx + Math.cos(angle) * radius,
+            cy + Math.sin(angle) * radius,
+            Math.max(1, radius * 0.1),
+            0,
+            TAU,
+          )
+          ctx.fillStyle = index % 2 === 0 ? color : color2
+          ctx.fill()
+        }
+      }
+      burst(minDim * 0.055, minDim * 0.05, minDim * 0.03, PALETTE.mint, PALETTE.sun)
+      burst(width - minDim * 0.055, minDim * 0.05, minDim * 0.03, PALETTE.coral, accent)
       break
     }
     default:

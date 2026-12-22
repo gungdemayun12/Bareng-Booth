@@ -84,13 +84,15 @@ gallery.post('/', async (c) => {
 
   const form = await c.req.formData()
   const file = form.get('file')
-  if (!(file instanceof File)) {
+  if (!file || typeof file === 'string' || typeof (file as Blob).arrayBuffer !== 'function') {
     throw new AppError('VALIDATION_ERROR', 'File foto wajib disertakan.')
   }
-  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+  const uploadFile = file as Blob
+  const mime = uploadFile.type || 'image/jpeg'
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(mime)) {
     throw new AppError('VALIDATION_ERROR', 'Format file harus PNG, JPG, atau WebP.')
   }
-  if (file.size === 0 || file.size > LIMITS.GALLERY_UPLOAD_MAX_BYTES) {
+  if (uploadFile.size === 0 || uploadFile.size > LIMITS.GALLERY_UPLOAD_MAX_BYTES) {
     throw new AppError('VALIDATION_ERROR', 'Ukuran file maksimal 15 MB.')
   }
 
@@ -115,10 +117,10 @@ gallery.post('/', async (c) => {
     outputRaw === 'raw' || outputRaw === 'plain' || outputRaw === 'zip' ? outputRaw : 'framed'
 
   const id = newId('gal')
-  const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
+  const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg'
   const r2Key = `gallery/${user.id}/${id}.${ext}`
-  const buffer = await file.arrayBuffer()
-  await putPhoto(c.env, r2Key, buffer, file.type)
+  const buffer = await uploadFile.arrayBuffer()
+  await putPhoto(c.env, r2Key, buffer, mime)
 
   const now = Date.now()
   const expiresAt = now + LIMITS.USER_GALLERY_RETENTION_DAYS * MS_PER_DAY
@@ -132,7 +134,7 @@ gallery.post('/', async (c) => {
     templateId,
     borderId,
     r2Key,
-    mime: file.type,
+    mime,
     width: Number.isFinite(widthNum) && widthNum > 0 ? Math.round(widthNum) : null,
     height: Number.isFinite(heightNum) && heightNum > 0 ? Math.round(heightNum) : null,
     sizeBytes: buffer.byteLength,

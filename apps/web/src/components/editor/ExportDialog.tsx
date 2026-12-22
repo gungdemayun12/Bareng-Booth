@@ -100,21 +100,22 @@ export function ExportDialog({
       setResult({ names: generated.files.map((file) => file.name), notes: generated.notes })
 
       // Jika sudah login Google, simpan otomatis ke Galeri Akun saat ekspor.
-      if (user && !savedGalleryUrl) {
+      const currentUser = user ?? (await fetchCurrentUser())
+      if (currentUser) {
+        setUser(currentUser)
+      }
+      if (currentUser && !savedGalleryUrl) {
         try {
-          let galleryFile =
-            output === 'framed' && generated.files[0] ? generated.files[0] : null
-          if (!galleryFile) {
-            const framed = await generateExport(doc, photos, {
-              output: 'framed',
-              format: 'png',
-              quality: 95,
-              scale: 1,
-              roomCode,
-            })
-            galleryFile = framed.files[0] ?? null
-          }
+          const framed = await generateExport(doc, photos, {
+            output: 'framed',
+            format: 'jpg',
+            quality: 90,
+            scale: 1,
+            roomCode,
+          })
+          const galleryFile = framed.files[0]
           if (galleryFile) {
+            const galleryDims = computeOutputScale(doc.layoutId, 1)
             const saved = await saveToGallery({
               blob: galleryFile.blob,
               filename: galleryFile.name,
@@ -122,13 +123,17 @@ export function ExportDialog({
               layoutId: doc.layoutId,
               templateId: doc.templateId,
               borderId: doc.borderId,
-              width: dims.width,
-              height: dims.height,
+              width: galleryDims.width,
+              height: galleryDims.height,
             })
             setSavedGalleryUrl(saved.fileUrl)
           }
-        } catch {
-          // Jangan gagalkan unduhan jika penyimpanan galeri sementara bermasalah.
+        } catch (galleryErr) {
+          setError(
+            galleryErr instanceof Error
+              ? `Unduhan berhasil, tapi gagal menyimpan ke galeri: ${galleryErr.message}`
+              : 'Unduhan berhasil, tapi gagal menyimpan ke galeri.',
+          )
         }
       }
     } catch (caught) {
@@ -145,13 +150,14 @@ export function ExportDialog({
     try {
       const generated = await generateExport(doc, photos, {
         output: 'framed',
-        format: 'png',
-        quality: 95,
+        format: 'jpg',
+        quality: 90,
         scale: 1,
         roomCode,
       })
       const first = generated.files[0]
       if (!first) throw new Error('Gagal membuat gambar untuk galeri.')
+      const galleryDims = computeOutputScale(doc.layoutId, 1)
       const saved = await saveToGallery({
         blob: first.blob,
         filename: first.name,
@@ -159,8 +165,8 @@ export function ExportDialog({
         layoutId: doc.layoutId,
         templateId: doc.templateId,
         borderId: doc.borderId,
-        width: dims.width,
-        height: dims.height,
+        width: galleryDims.width,
+        height: galleryDims.height,
       })
       setSavedGalleryUrl(saved.fileUrl)
     } catch (caught) {

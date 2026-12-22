@@ -98,6 +98,39 @@ export function ExportDialog({
         await new Promise((resolve) => window.setTimeout(resolve, 140))
       }
       setResult({ names: generated.files.map((file) => file.name), notes: generated.notes })
+
+      // Jika sudah login Google, simpan otomatis ke Galeri Akun saat ekspor.
+      if (user && !savedGalleryUrl) {
+        try {
+          let galleryFile =
+            output === 'framed' && generated.files[0] ? generated.files[0] : null
+          if (!galleryFile) {
+            const framed = await generateExport(doc, photos, {
+              output: 'framed',
+              format: 'png',
+              quality: 95,
+              scale: 1,
+              roomCode,
+            })
+            galleryFile = framed.files[0] ?? null
+          }
+          if (galleryFile) {
+            const saved = await saveToGallery({
+              blob: galleryFile.blob,
+              filename: galleryFile.name,
+              title: doc.dynamic.title || doc.dynamic.names || 'Hasil BarengBooth',
+              layoutId: doc.layoutId,
+              templateId: doc.templateId,
+              borderId: doc.borderId,
+              width: dims.width,
+              height: dims.height,
+            })
+            setSavedGalleryUrl(saved.fileUrl)
+          }
+        } catch {
+          // Jangan gagalkan unduhan jika penyimpanan galeri sementara bermasalah.
+        }
+      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Ekspor gagal. Coba lagi.')
     } finally {

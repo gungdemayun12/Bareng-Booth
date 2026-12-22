@@ -2,3 +2,5 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /ruang/
+
+Sitemap: https://barengbooth.zenvara.workers.dev/sitemap.xml

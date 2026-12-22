@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, CloudUpload, Download, X } from 'lucide-react'
+import { Check, CloudUpload, Download, Share2, X } from 'lucide-react'
 import { Button } from '../Button'
 import { downloadBlob } from '@/lib/image'
 import { fetchCurrentUser, saveToGallery, type AuthUser } from '@/lib/auth'
@@ -33,8 +33,8 @@ export function ExportDialog({
 }: ExportDialogProps) {
   const hasLivePhoto = Boolean(liveClips?.some((clip) => (clip?.length ?? 0) > 1))
   const OUTPUTS: ExportOutput[] = hasLivePhoto
-    ? ['framed', 'live', 'plain', 'raw', 'zip']
-    : ['framed', 'plain', 'raw', 'zip']
+    ? ['framed', 'print4r', 'live', 'plain', 'raw', 'zip']
+    : ['framed', 'print4r', 'plain', 'raw', 'zip']
   const [output, setOutput] = useState<ExportOutput>('framed')
   const [format, setFormat] = useState<ExportFormat>('png')
   const [quality, setQuality] = useState(92)
@@ -76,8 +76,8 @@ export function ExportDialog({
   const photoCount = photos.filter(Boolean).length
   const dims = computeOutputScale(doc.layoutId, scale)
   const activeBackdrop = getBackdrop(doc.backdropId)
-  const showFormat = output === 'framed' || output === 'plain'
-  const showScale = output !== 'raw' && output !== 'live'
+  const showFormat = output === 'framed' || output === 'plain' || output === 'print4r'
+  const showScale = output === 'framed' || output === 'plain' || output === 'zip'
 
   const handleExport = async (): Promise<void> => {
     setBusy(true)
@@ -138,6 +138,47 @@ export function ExportDialog({
       }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Ekspor gagal. Coba lagi.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleShare = async (): Promise<void> => {
+    setBusy(true)
+    setError(null)
+    try {
+      const targetOutput: ExportOutput =
+        output === 'zip' || output === 'raw' ? 'framed' : output
+      const generated = await generateExport(doc, photos, {
+        output: targetOutput,
+        format: targetOutput === 'live' ? 'png' : format,
+        quality,
+        scale: 1,
+        roomCode,
+        liveClips,
+      })
+      const first = generated.files[0]
+      if (!first) throw new Error('File hasil foto tidak tersedia untuk dibagikan.')
+      const shareFile = new File([first.blob], first.name, {
+        type: first.blob.type || 'image/png',
+      })
+      if (
+        typeof navigator !== 'undefined' &&
+        typeof navigator.share === 'function' &&
+        (!navigator.canShare || navigator.canShare({ files: [shareFile] }))
+      ) {
+        await navigator.share({
+          title: doc.dynamic.title || 'Hasil Foto BarengBooth',
+          text: 'Lihat hasil foto barengku di BarengBooth!',
+          files: [shareFile],
+        })
+      } else {
+        downloadBlob(first.blob, first.name)
+        setError('Browser ini belum mendukung Web Share file langsung, jadi file diunduh untuk dibagikan manual.')
+      }
+    } catch (caught) {
+      if (caught instanceof Error && caught.name === 'AbortError') return
+      setError(caught instanceof Error ? caught.message : 'Gagal membagikan file.')
     } finally {
       setBusy(false)
     }
@@ -416,6 +457,10 @@ export function ExportDialog({
               Masuk Google untuk simpan
             </a>
           )}
+          <Button variant="secondary" onClick={handleShare} disabled={busy || savingGallery || photoCount === 0}>
+            <Share2 size={17} strokeWidth={1.5} aria-hidden="true" />
+            Bagikan
+          </Button>
           <Button onClick={handleExport} disabled={busy || savingGallery || photoCount === 0}>
             <Download size={18} strokeWidth={1.5} aria-hidden="true" />
             {busy ? 'Menyiapkan file...' : 'Unduh sekarang'}

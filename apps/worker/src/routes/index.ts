@@ -9,6 +9,7 @@ import { files } from './files'
 import { gallery } from './gallery'
 import { rooms } from './rooms'
 import { sessions } from './sessions'
+import { telemetry } from './telemetry'
 
 export const api = new Hono<{ Bindings: Env }>()
 
@@ -59,3 +60,4 @@ api.route('/files', files)
 api.route('/gallery', gallery)
 api.route('/rooms', rooms)
 api.route('/sessions', sessions)
+api.route('/client-errors', telemetry)

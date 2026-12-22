@@ -243,6 +243,8 @@ function SiteFooter() {
 
         <FooterColumn title="Lainnya">
           <FooterLink to="/app">Akun &amp; galeri</FooterLink>
+          <FooterLink to="/tema/ldr">Frame LDR</FooterLink>
+          <FooterLink to="/tema/ulang-tahun">Frame Ulang Tahun</FooterLink>
           <FooterLink to="/privasi">Kebijakan privasi</FooterLink>
           <FooterLink to="/syarat">Syarat &amp; ketentuan</FooterLink>
         </FooterColumn>

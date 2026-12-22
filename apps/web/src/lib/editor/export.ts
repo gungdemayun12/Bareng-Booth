@@ -11,7 +11,7 @@ import {
 } from './render'
 import type { EditorDoc } from './types'
 
-export type ExportOutput = 'raw' | 'plain' | 'framed' | 'zip' | 'live'
+export type ExportOutput = 'raw' | 'plain' | 'framed' | 'print4r' | 'zip' | 'live'
 export type ExportFormat = 'png' | 'jpg'
 
 export interface ExportOptions {
@@ -46,6 +46,10 @@ export const OUTPUT_LABELS: Record<ExportOutput, { title: string; description: s
   framed: {
     title: 'Hasil hiasan',
     description: 'Strip lengkap dengan template, teks, dan stiker.',
+  },
+  print4r: {
+    title: 'Cetak 4R / 2x6',
+    description: 'Lembar cetak 4R (1200x1800 px, 300 DPI) siap print.',
   },
   live: {
     title: 'Video Live Photo',
@@ -195,6 +199,70 @@ export async function generateExport(
     const kind = options.output === 'plain' ? 'grid-polos' : 'template'
     const blob = await renderCanvasBlob(rendered.canvas, options.format, options.quality)
     files.push({ name: `${buildBaseName(doc, kind, stamp)}.${ext}`, blob })
+    return { files, notes }
+  }
+
+  if (options.output === 'print4r') {
+    const rendered = drawDocumentToCanvas(
+      doc,
+      prepared.images,
+      2,
+      prepared.customBackgroundImage,
+      prepared.stickerImages,
+    )
+    const sheetW = 1200
+    const sheetH = 1800
+    const sheet = document.createElement('canvas')
+    sheet.width = sheetW
+    sheet.height = sheetH
+    const ctx = sheet.getContext('2d')
+    if (!ctx) throw new Error('Gagal menyiapkan kanvas cetak 4R.')
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, sheetW, sheetH)
+
+    const ratio = rendered.width / rendered.height
+    if (ratio <= 0.6) {
+      // Strip vertikal 2x6 inci: pasang 2 strip berdampingan di lembar 4R (4x6 inci).
+      const padX = 28
+      const padY = 36
+      const slotW = sheetW / 2 - padX * 2
+      const slotH = sheetH - padY * 2
+      const scale = Math.min(slotW / rendered.width, slotH / rendered.height)
+      const drawW = Math.round(rendered.width * scale)
+      const drawH = Math.round(rendered.height * scale)
+      const dy = Math.round((sheetH - drawH) / 2)
+      ctx.drawImage(rendered.canvas, Math.round(sheetW / 4 - drawW / 2), dy, drawW, drawH)
+      ctx.drawImage(rendered.canvas, Math.round((sheetW * 3) / 4 - drawW / 2), dy, drawW, drawH)
+      ctx.save()
+      ctx.strokeStyle = '#d4d0d8'
+      ctx.lineWidth = 2
+      ctx.setLineDash([12, 10])
+      ctx.beginPath()
+      ctx.moveTo(sheetW / 2, 16)
+      ctx.lineTo(sheetW / 2, sheetH - 16)
+      ctx.stroke()
+      ctx.restore()
+      notes.push('Lembar 4R berisi 2 strip (ukuran 2x6 inci) dengan garis potong di tengah.')
+    } else {
+      const margin = 48
+      const scale = Math.min(
+        (sheetW - margin * 2) / rendered.width,
+        (sheetH - margin * 2) / rendered.height,
+      )
+      const drawW = Math.round(rendered.width * scale)
+      const drawH = Math.round(rendered.height * scale)
+      ctx.drawImage(
+        rendered.canvas,
+        Math.round((sheetW - drawW) / 2),
+        Math.round((sheetH - drawH) / 2),
+        drawW,
+        drawH,
+      )
+      notes.push('Lembar cetak 4R (1200x1800 px, 300 DPI) siap dibawa ke tempat print.')
+    }
+    const ext = options.format === 'jpg' ? 'jpg' : 'png'
+    const blob = await renderCanvasBlob(sheet, options.format, options.quality)
+    files.push({ name: `${buildBaseName(doc, 'template', stamp)}_4R.${ext}`, blob })
     return { files, notes }
   }
 

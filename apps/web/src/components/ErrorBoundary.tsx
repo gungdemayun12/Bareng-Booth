@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { Button, buttonStyles } from './Button'
 import { Logo } from './Logo'
+import { reportClientError } from '@/lib/telemetry'
 
 interface ErrorBoundaryProps {
   children: ReactNode
@@ -22,8 +23,12 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    // Fase 6 (T6.10): teruskan ringkasan ini ke POST /api/client-errors (rate limit + sampling).
     console.error('[BarengBooth] ErrorBoundary menangkap error:', error, info.componentStack)
+    reportClientError({
+      message: error.message || String(error),
+      stack: info.componentStack || error.stack,
+      step: 'ErrorBoundary',
+    })
   }
 
   render() {

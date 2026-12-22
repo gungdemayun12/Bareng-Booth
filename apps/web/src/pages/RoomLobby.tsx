@@ -24,6 +24,7 @@ import {
 import { ApiClientError, getSession } from '@/lib/api'
 import { Button, buttonStyles } from '@/components/Button'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { QrCode } from '@/components/QrCode'
 import { SelectField } from '@/components/Field'
 import { Card, PageHeader } from '@/components/Section'
 import { DualCameraStage } from '@/components/room/DualCameraStage'
@@ -854,35 +855,40 @@ export function RoomLobby() {
                 {isHost ? 'Bagikan kode room' : 'Kode room'}
               </p>
               <div className="mt-3 rounded-md border border-dashed border-ink/20 bg-paper-deep/35 p-4">
-                <p className="font-display text-[2.1rem] leading-none tracking-[0.2em] text-ink">
-                  {code}
-                </p>
-                {isHost ? (
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <Button variant="secondary" size="sm" onClick={() => void copyLink()}>
-                      {copied ? (
-                        <>
-                          <Check size={15} strokeWidth={1.5} aria-hidden="true" />
-                          Tersalin
-                        </>
-                      ) : (
-                        <>
-                          <Copy size={15} strokeWidth={1.5} aria-hidden="true" />
-                          Salin tautan
-                        </>
-                      )}
-                    </Button>
-                    <a
-                      href={waHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={buttonStyles('secondary', 'sm')}
-                    >
-                      <MessageCircle size={15} strokeWidth={1.5} aria-hidden="true" />
-                      Bagikan ke WhatsApp
-                    </a>
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="min-w-0 flex-1">
+                    <p className="font-display text-[2.1rem] leading-none tracking-[0.2em] text-ink">
+                      {code}
+                    </p>
+                    {isHost ? (
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        <Button variant="secondary" size="sm" onClick={() => void copyLink()}>
+                          {copied ? (
+                            <>
+                              <Check size={15} strokeWidth={1.5} aria-hidden="true" />
+                              Tersalin
+                            </>
+                          ) : (
+                            <>
+                              <Copy size={15} strokeWidth={1.5} aria-hidden="true" />
+                              Salin tautan
+                            </>
+                          )}
+                        </Button>
+                        <a
+                          href={waHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={buttonStyles('secondary', 'sm')}
+                        >
+                          <MessageCircle size={15} strokeWidth={1.5} aria-hidden="true" />
+                          Bagikan ke WhatsApp
+                        </a>
+                      </div>
+                    ) : null}
                   </div>
-                ) : null}
+                  {isHost ? <QrCode value={shareUrl} size={104} /> : null}
+                </div>
               </div>
               <p className="mt-3 text-[13px] leading-relaxed text-ink-soft">
                 {isHost

@@ -9,6 +9,7 @@ import {
   Copy,
   FlipHorizontal2,
   FlipVertical2,
+  Heart,
   ImageOff,
   ImagePlus,
   Plus,
@@ -130,9 +131,10 @@ const ACCENT_LABELS: Record<string, string> = {
   '#1f1b2d': 'Tinta',
 }
 
-const FRAME_TABS: Array<{ id: 'foryou' | 'new' | 'recent' | 'all'; label: string }> = [
+const FRAME_TABS: Array<{ id: 'foryou' | 'new' | 'favorites' | 'recent' | 'all'; label: string }> = [
   { id: 'foryou', label: 'Untuk Anda' },
   { id: 'new', label: 'Baru' },
+  { id: 'favorites', label: 'Disukai' },
   { id: 'recent', label: 'Sering dipakai' },
   { id: 'all', label: 'Semua' },
 ]
@@ -306,43 +308,74 @@ function FrameTile({
   template,
   layoutId,
   active,
+  favorited,
+  onToggleFavorite,
   onPick,
 }: {
   template: TemplateSpec | null
   layoutId: LayoutId
   active: boolean
+  favorited?: boolean
+  onToggleFavorite?: () => void
   onPick: () => void
 }) {
   const name = template?.name ?? 'Tanpa frame'
   return (
-    <button
-      type="button"
-      aria-pressed={active}
-      aria-label={template ? `Pakai frame ${name}` : 'Pakai tanpa frame'}
-      title={template?.description ?? 'Hanya latar polos dengan foto rapi di dalam slot'}
-      onClick={onPick}
-      className={`flex flex-col rounded-md border-2 p-1.5 text-left transition-colors ${active ? CARD_ACTIVE : CARD_IDLE}`}
+    <div
+      className={`relative flex flex-col rounded-md border-2 p-1.5 text-left transition-colors ${active ? CARD_ACTIVE : CARD_IDLE}`}
     >
-      <span className="relative flex h-28 items-center justify-center overflow-hidden rounded-sm bg-ed-stage p-1">
-        <FramePreview templateId={template?.id ?? null} layoutId={layoutId} maxEdge={260} />
-        {template?.isNew ? (
-          <span className="absolute left-1.5 top-1.5 rounded-full bg-[#ffc857] px-2 py-0.5 text-[10px] font-semibold text-ed-on-accent">
-            Baru
-          </span>
-        ) : null}
-        {template?.popular ? (
-          <span className="absolute bottom-1.5 left-1.5 rounded-full bg-[#1f1b2d]/90 px-2 py-0.5 text-[10px] font-medium text-[#ffc857]">
-            Favorit
-          </span>
-        ) : null}
-        {active ? (
-          <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-[#ff6b5e] text-ed-on-accent">
-            <Check size={14} strokeWidth={2} aria-hidden="true" />
-          </span>
-        ) : null}
-      </span>
-      <span className="mt-1.5 truncate px-0.5 text-[12px] font-semibold text-ed-text">{name}</span>
-    </button>
+      <button
+        type="button"
+        aria-pressed={active}
+        aria-label={template ? `Pakai frame ${name}` : 'Pakai tanpa frame'}
+        title={template?.description ?? 'Hanya latar polos dengan foto rapi di dalam slot'}
+        onClick={onPick}
+        className="flex flex-1 flex-col text-left"
+      >
+        <span className="relative flex h-28 w-full items-center justify-center overflow-hidden rounded-sm bg-ed-stage p-1">
+          <FramePreview templateId={template?.id ?? null} layoutId={layoutId} maxEdge={260} />
+          {template?.isNew ? (
+            <span className="absolute left-1.5 top-1.5 rounded-full bg-[#ffc857] px-2 py-0.5 text-[10px] font-semibold text-ed-on-accent">
+              Baru
+            </span>
+          ) : null}
+          {template?.popular ? (
+            <span className="absolute bottom-1.5 left-1.5 rounded-full bg-[#1f1b2d]/90 px-2 py-0.5 text-[10px] font-medium text-[#ffc857]">
+              Favorit
+            </span>
+          ) : null}
+          {active ? (
+            <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-[#ff6b5e] text-ed-on-accent">
+              <Check size={14} strokeWidth={2} aria-hidden="true" />
+            </span>
+          ) : null}
+        </span>
+        <span className="mt-1.5 truncate px-0.5 pr-6 text-[12px] font-semibold text-ed-text">
+          {name}
+        </span>
+      </button>
+      {template && onToggleFavorite ? (
+        <button
+          type="button"
+          aria-pressed={Boolean(favorited)}
+          aria-label={favorited ? `Hapus ${name} dari disukai` : `Simpan ${name} ke disukai`}
+          onClick={(event) => {
+            event.stopPropagation()
+            onToggleFavorite()
+          }}
+          className={`absolute bottom-1 right-1 flex h-7 w-7 items-center justify-center rounded-full transition-colors ${
+            favorited ? 'text-[#ff6b5e]' : 'text-ed-muted hover:text-ed-text'
+          }`}
+        >
+          <Heart
+            size={14}
+            strokeWidth={1.75}
+            fill={favorited ? 'currentColor' : 'none'}
+            aria-hidden="true"
+          />
+        </button>
+      ) : null}
+    </div>
   )
 }
 
@@ -366,7 +399,29 @@ export function EditorPanel({
 }: EditorPanelProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const stickerInputRef = useRef<HTMLInputElement | null>(null)
-  const [frameTab, setFrameTab] = useState<'foryou' | 'new' | 'recent' | 'all'>('foryou')
+  const [frameTab, setFrameTab] = useState<'foryou' | 'new' | 'favorites' | 'recent' | 'all'>(
+    'foryou',
+  )
+  const [favoriteFrames, setFavoriteFrames] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('bb_favorite_frames')
+      const parsed = raw ? (JSON.parse(raw) as unknown) : []
+      return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : []
+    } catch {
+      return []
+    }
+  })
+  const toggleFavoriteFrame = (id: string) => {
+    setFavoriteFrames((prev) => {
+      const next = prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+      try {
+        localStorage.setItem('bb_favorite_frames', JSON.stringify(next))
+      } catch {
+        // abaikan jika storage penuh
+      }
+      return next
+    })
+  }
   const [frameCat, setFrameCat] = useState<TemplateCategory | 'all'>('all')
   const [frameQuery, setFrameQuery] = useState('')
   const [layoutGroup, setLayoutGroup] = useState<LayoutGroup>('all')
@@ -436,11 +491,13 @@ export function EditorPanel({
       ? featured
       : frameTab === 'new'
         ? fresh
-        : frameTab === 'recent'
-          ? recent
-          : frameCat === 'all'
-            ? compatible
-            : compatible.filter((item) => item.category === frameCat)
+        : frameTab === 'favorites'
+          ? compatible.filter((item) => favoriteFrames.includes(item.id))
+          : frameTab === 'recent'
+            ? recent
+            : frameCat === 'all'
+              ? compatible
+              : compatible.filter((item) => item.category === frameCat)
   const showNoFrameTile = !searching && (frameTab === 'foryou' || frameTab === 'all')
   const visibleBackgrounds =
     bgCat === 'all' ? BACKGROUNDS : BACKGROUNDS.filter((item) => item.category === bgCat)
@@ -658,7 +715,12 @@ export function EditorPanel({
                 </>
               )}
 
-              {frameTab === 'recent' && recent.length === 0 && !searching ? (
+              {frameTab === 'favorites' && visibleTemplates.length === 0 && !searching ? (
+                <p className="rounded-md border border-dashed border-ed-line bg-ed-fill px-3.5 py-4 text-[13px] leading-relaxed text-ed-muted">
+                  Belum ada frame yang disukai. Ketuk ikon hati pada frame mana saja untuk
+                  menyimpannya di sini.
+                </p>
+              ) : frameTab === 'recent' && recent.length === 0 && !searching ? (
                 <p className="rounded-md border border-dashed border-ed-line bg-ed-fill px-3.5 py-4 text-[13px] leading-relaxed text-ed-muted">
                   Belum ada frame yang pernah kamu pakai. Frame yang kamu pilih akan muncul di sini
                   supaya gampang dipakai lagi.
@@ -685,6 +747,8 @@ export function EditorPanel({
                       template={item}
                       layoutId={layoutId}
                       active={activeTemplate?.id === item.id}
+                      favorited={favoriteFrames.includes(item.id)}
+                      onToggleFavorite={() => toggleFavoriteFrame(item.id)}
                       onPick={() => actions.chooseTemplate(item.id)}
                     />
                   ))}

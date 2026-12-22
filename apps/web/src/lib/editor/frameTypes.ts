@@ -130,6 +130,10 @@ export type DecorationType =
   | 'snowflake'
   | 'ornament'
   | 'firework'
+  | 'pearl'
+  | 'barcode'
+  | 'pine'
+  | 'champagne'
 
 export interface TemplateDecoration {
   type: DecorationType

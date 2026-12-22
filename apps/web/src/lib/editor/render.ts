@@ -14,8 +14,10 @@ import {
 } from './catalog'
 import {
   heartPath,
+  paintBarcode,
   paintBow,
   paintButterfly,
+  paintChampagne,
   paintCherry,
   paintCloud,
   paintConfetti,
@@ -29,6 +31,8 @@ import {
   paintNote,
   paintOrnament,
   paintPattern,
+  paintPearl,
+  paintPine,
   paintRainbow,
   paintSmile,
   paintSnowflake,
@@ -465,7 +469,8 @@ function drawDecoration(
     dec.type === 'rect' ||
     dec.type === 'dots' ||
     dec.type === 'confetti' ||
-    dec.type === 'lace'
+    dec.type === 'lace' ||
+    dec.type === 'barcode'
   const left = dec.x * width
   const top = dec.y * height
   const w = canvasScaled ? dec.w * width : dec.w * minDim
@@ -665,6 +670,25 @@ function drawDecoration(
     }
     case 'lace': {
       paintLace(ctx, left, top, w, h, color)
+      break
+    }
+    case 'pearl': {
+      spin()
+      paintPearl(ctx, 0, 0, w, h, color)
+      break
+    }
+    case 'barcode': {
+      paintBarcode(ctx, left, top, w, h, color)
+      break
+    }
+    case 'pine': {
+      spin()
+      paintPine(ctx, 0, 0, w, h, color, color2 ?? '#d4af6a')
+      break
+    }
+    case 'champagne': {
+      spin()
+      paintChampagne(ctx, 0, 0, w, h, color)
       break
     }
   }
@@ -1112,6 +1136,113 @@ export function drawBorder(
       }
       burst(minDim * 0.055, minDim * 0.05, minDim * 0.03, PALETTE.mint, PALETTE.sun)
       burst(width - minDim * 0.055, minDim * 0.05, minDim * 0.03, PALETTE.coral, accent)
+      break
+    }
+    case 'champagne-gold': {
+      const outer = minDim * 0.018
+      const inner = minDim * 0.032
+      ctx.strokeStyle = '#d4af6a'
+      ctx.lineWidth = Math.max(1.5, minDim * 0.005)
+      ctx.beginPath()
+      ctx.roundRect(outer, outer, width - outer * 2, height - outer * 2, minDim * 0.022)
+      ctx.stroke()
+      ctx.lineWidth = Math.max(1, minDim * 0.0022)
+      ctx.beginPath()
+      ctx.roundRect(inner, inner, width - inner * 2, height - inner * 2, minDim * 0.014)
+      ctx.stroke()
+      const corner = minDim * 0.044
+      for (const [cx, cy] of [
+        [corner, corner],
+        [width - corner, corner],
+        [corner, height - corner],
+        [width - corner, height - corner],
+      ] as const) {
+        paintSparkle(ctx, cx, cy, minDim * 0.032, minDim * 0.032, '#d4af6a')
+      }
+      break
+    }
+    case 'pearl-trim': {
+      const margin = minDim * 0.026
+      const horizontal = width - margin * 2
+      const vertical = height - margin * 2
+      const perimeter = 2 * (horizontal + vertical)
+      const count = Math.max(20, Math.round(perimeter / (minDim * 0.052)))
+      const pearlSize = minDim * 0.028
+      for (let index = 0; index < count; index += 1) {
+        const t = ((index + 0.5) / count) * perimeter
+        let px: number
+        let py: number
+        if (t < horizontal) {
+          px = margin + t
+          py = margin
+        } else if (t < horizontal + vertical) {
+          px = width - margin
+          py = margin + (t - horizontal)
+        } else if (t < horizontal * 2 + vertical) {
+          px = width - margin - (t - horizontal - vertical)
+          py = height - margin
+        } else {
+          px = margin
+          py = height - margin - (t - horizontal * 2 - vertical)
+        }
+        paintPearl(ctx, px, py, pearlSize, pearlSize, '#fffaf2')
+      }
+      break
+    }
+    case 'ticket-stub': {
+      const inset = minDim * 0.022
+      const notch = minDim * 0.032
+      ctx.strokeStyle = PALETTE.ink
+      ctx.lineWidth = Math.max(1.5, minDim * 0.004)
+      ctx.setLineDash([minDim * 0.018, minDim * 0.012])
+      ctx.beginPath()
+      ctx.roundRect(inset, inset, width - inset * 2, height - inset * 2, minDim * 0.016)
+      ctx.stroke()
+      ctx.setLineDash([])
+      ctx.fillStyle = PALETTE.ink
+      for (const [cx, cy] of [
+        [0, height * 0.5],
+        [width, height * 0.5],
+      ] as const) {
+        ctx.beginPath()
+        ctx.arc(cx, cy, notch, 0, TAU)
+        ctx.fill()
+      }
+      break
+    }
+    case 'studio-mat': {
+      const mat = minDim * 0.036
+      ctx.strokeStyle = '#ffffff'
+      ctx.lineWidth = mat
+      ctx.strokeRect(mat / 2, mat / 2, width - mat, height - mat)
+      ctx.strokeStyle = 'rgba(31,27,45,0.22)'
+      ctx.lineWidth = Math.max(1, minDim * 0.0025)
+      ctx.strokeRect(mat, mat, width - mat * 2, height - mat * 2)
+      break
+    }
+    case 'holo-chrome': {
+      const inset = minDim * 0.02
+      const grad = ctx.createLinearGradient(0, 0, width, height)
+      grad.addColorStop(0, '#a8d8ff')
+      grad.addColorStop(0.35, '#f6d1ff')
+      grad.addColorStop(0.7, '#ffffff')
+      grad.addColorStop(1, '#9be8d8')
+      ctx.strokeStyle = grad
+      ctx.lineWidth = Math.max(3, minDim * 0.016)
+      ctx.beginPath()
+      ctx.roundRect(inset, inset, width - inset * 2, height - inset * 2, minDim * 0.028)
+      ctx.stroke()
+      ctx.strokeStyle = 'rgba(31,27,45,0.25)'
+      ctx.lineWidth = Math.max(1, minDim * 0.0025)
+      ctx.beginPath()
+      ctx.roundRect(
+        inset + minDim * 0.012,
+        inset + minDim * 0.012,
+        width - (inset + minDim * 0.012) * 2,
+        height - (inset + minDim * 0.012) * 2,
+        minDim * 0.02,
+      )
+      ctx.stroke()
       break
     }
     default:
@@ -1609,9 +1740,22 @@ export function drawDocument(
   })
 
   if (template) {
+    ctx.save()
+    if (geometry.paper) {
+      ctx.beginPath()
+      ctx.roundRect(
+        geometry.paper.x,
+        geometry.paper.y,
+        geometry.paper.width,
+        geometry.paper.height,
+        geometry.paper.radius,
+      )
+      ctx.clip()
+    }
     for (const dec of template.decorations) {
       if (dec.layer === 'front') drawDecoration(ctx, dec, doc.accent, geometry)
     }
+    ctx.restore()
   }
 
   if (doc.borderId) drawBorder(ctx, doc.borderId, geometry, doc.accent)

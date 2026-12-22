@@ -532,6 +532,36 @@ export const BORDERS: BorderDef[] = [
     description: 'Ledakan kecil di sudut atas bingkai',
     preview: '#141027',
   },
+  {
+    id: 'champagne-gold',
+    name: 'Champagne Gold',
+    description: 'Garis ganda emas champagne dengan kilau di empat sudut',
+    preview: '#f8f2e4',
+  },
+  {
+    id: 'pearl-trim',
+    name: 'Mutiara Ivory',
+    description: 'Deretan mutiara gading di sekeliling tepi bingkai',
+    preview: '#fffaf2',
+  },
+  {
+    id: 'ticket-stub',
+    name: 'Tiket Studio',
+    description: 'Garis sobekan tiket klasik dengan lekukan di tengah',
+    preview: '#fff8f0',
+  },
+  {
+    id: 'studio-mat',
+    name: 'Mat Galeri',
+    description: 'Bingkai putih tebal ala cetakan foto galeri',
+    preview: '#ffffff',
+  },
+  {
+    id: 'holo-chrome',
+    name: 'Holo Chrome',
+    description: 'Bingkai gradasi metalik perak dan pastel Y2K',
+    preview: 'linear-gradient(135deg,#a8d8ff,#f6d1ff,#9be8d8)',
+  },
 ]
 
 export const BORDER_MAP = Object.fromEntries(BORDERS.map((item) => [item.id, item])) as Record<

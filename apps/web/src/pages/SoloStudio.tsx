@@ -86,10 +86,50 @@ const SOLO_LAYOUT_GROUPS: Array<{ id: SoloLayoutGroup; label: string }> = [
 ]
 
 function soloLayoutGroupOf(id: LayoutId): Exclude<SoloLayoutGroup, 'all'> {
-  if (id.startsWith('single-')) return 'single'
+  if (id.startsWith('single-') || id === 'polaroid-4x5') return 'single'
   if (id.startsWith('strip-')) return 'strip'
   if (id.startsWith('grid-')) return 'grid'
   return 'row'
+}
+
+const SOLO_JOURNEY = [
+  { id: 'setup', label: '1. Atur & Jepret' },
+  { id: 'review', label: '2. Cek Foto' },
+  { id: 'editor', label: '3. Hias Frame' },
+  { id: 'export', label: '4. Simpan' },
+] as const
+
+function SoloJourneyBar({ stage }: { stage: Stage }) {
+  const activeIndex = stage === 'review' ? 1 : stage === 'editor' ? 2 : 0
+  return (
+    <nav
+      aria-label="Alur studio solo"
+      className="border-b border-line bg-surface/85 backdrop-blur-sm"
+    >
+      <ol className="container-page grid grid-cols-4 gap-1.5 py-2.5 sm:flex sm:items-center sm:gap-2">
+        {SOLO_JOURNEY.map((item, index) => {
+          const active = index === activeIndex
+          const done = index < activeIndex
+          return (
+            <li
+              key={item.id}
+              aria-current={active ? 'step' : undefined}
+              className={cn(
+                'flex items-center justify-center gap-1.5 rounded-full border px-2 py-1.5 text-center text-[11px] font-semibold sm:px-3.5 sm:text-xs',
+                active
+                  ? 'border-ink bg-ink text-paper'
+                  : done
+                    ? 'border-mint/40 bg-mint-soft/70 text-mint-deep'
+                    : 'border-line bg-paper text-ink-soft',
+              )}
+            >
+              <span className="truncate">{item.label}</span>
+            </li>
+          )
+        })}
+      </ol>
+    </nav>
+  )
 }
 
 function LayoutGlyph({ layoutId }: { layoutId: LayoutId }) {
@@ -467,6 +507,7 @@ export function SoloStudio() {
   if (stage === 'editor') {
     return (
       <>
+        <SoloJourneyBar stage={stage} />
         <Editor
           photos={shots}
           initialDoc={editorInitialDoc}
@@ -513,6 +554,7 @@ export function SoloStudio() {
 
       {stage === 'review' ? (
         <>
+          <SoloJourneyBar stage={stage} />
           <PageHeader
             compact
             eyebrow="Studio solo"
@@ -660,6 +702,7 @@ export function SoloStudio() {
         </>
       ) : (
         <>
+          <SoloJourneyBar stage={stage} />
           <PageHeader
             compact
             eyebrow="Studio solo"

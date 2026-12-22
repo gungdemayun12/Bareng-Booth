@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { Check, Menu, Moon, Sun, X } from 'lucide-react'
+import { Camera, Check, DoorOpen, Images, Menu, Moon, Sun, Users, X } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { buttonStyles } from './Button'
 import { Logo, LogoLockup } from './Logo'
@@ -8,15 +8,15 @@ import { ThemeToggle } from './ThemeToggle'
 import { useTheme, type Theme } from '@/lib/theme'
 
 const navItems = [
-  { to: '/solo', label: 'Studio solo' },
-  { to: '/app', label: 'Galeri' },
+  { to: '/solo', label: 'Studio solo', icon: Camera },
+  { to: '/app', label: 'Galeri', icon: Images },
 ]
 
 const mobileNavItems = [
-  { to: '/solo', label: 'Studio solo', note: 'Jepret sendiri di browser' },
-  { to: '/ruang/baru', label: 'Buat room', note: 'Ajak satu orang lewat kode' },
-  { to: '/ruang/gabung', label: 'Gabung room', note: 'Masukkan kode 6 huruf' },
-  { to: '/app', label: 'Galeri', note: 'Akun dan riwayat foto' },
+  { to: '/solo', label: 'Studio solo', note: 'Jepret sendiri di browser', icon: Camera },
+  { to: '/ruang/baru', label: 'Buat room', note: 'Ajak satu orang lewat kode', icon: Users },
+  { to: '/ruang/gabung', label: 'Gabung room', note: 'Masukkan kode 6 huruf', icon: DoorOpen },
+  { to: '/app', label: 'Galeri', note: 'Akun dan riwayat foto', icon: Images },
 ]
 
 const mobileSecondaryLinks = [
@@ -66,22 +66,26 @@ function SiteHeader() {
         </Link>
 
         <nav aria-label="Navigasi utama" className="hidden items-center gap-1 text-sm md:flex">
-          {navItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) =>
-                cn(
-                  'rounded-full px-4 py-2.5 font-medium transition-colors',
-                  isActive
-                    ? 'bg-paper-deep text-ink'
-                    : 'text-ink-soft hover:bg-paper-deep/60 hover:text-ink',
-                )
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
+          {navItems.map((item) => {
+            const Icon = item.icon
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) =>
+                  cn(
+                    'inline-flex items-center gap-1.5 rounded-full px-4 py-2 font-medium transition-colors',
+                    isActive
+                      ? 'bg-paper-deep text-ink'
+                      : 'text-ink-soft hover:bg-paper-deep/60 hover:text-ink',
+                  )
+                }
+              >
+                <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+                {item.label}
+              </NavLink>
+            )
+          })}
         </nav>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
@@ -129,6 +133,7 @@ function SiteHeader() {
                 {mobileNavItems.map((item) => {
                   const active =
                     pathname === item.to || (item.to === '/app' && pathname.startsWith('/app'))
+                  const Icon = item.icon
                   return (
                     <Link
                       key={item.to}
@@ -138,9 +143,14 @@ function SiteHeader() {
                         active ? 'bg-paper-deep' : 'hover:bg-paper',
                       )}
                     >
-                      <span className="flex flex-col">
-                        <span className="text-[15px] font-semibold text-ink">{item.label}</span>
-                        <span className="text-[12px] text-ink-soft">{item.note}</span>
+                      <span className="flex items-center gap-3">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-paper text-ink-soft">
+                          <Icon size={17} strokeWidth={1.75} aria-hidden="true" />
+                        </span>
+                        <span className="flex flex-col">
+                          <span className="text-[15px] font-semibold text-ink">{item.label}</span>
+                          <span className="text-[12px] text-ink-soft">{item.note}</span>
+                        </span>
                       </span>
                       <span
                         aria-hidden="true"

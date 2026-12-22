@@ -928,6 +928,121 @@ export function paintFirework(
   ctx.restore()
 }
 
+export function paintPearl(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  fill = '#fffaf2',
+): void {
+  const r = Math.min(w, h) * 0.44
+  ctx.save()
+  const grad = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r)
+  grad.addColorStop(0, '#ffffff')
+  grad.addColorStop(0.55, fill)
+  grad.addColorStop(1, '#dfd2c0')
+  ctx.beginPath()
+  ctx.arc(cx, cy, r, 0, TAU)
+  ctx.fillStyle = grad
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(31,27,45,0.14)'
+  ctx.lineWidth = Math.max(0.75, r * 0.08)
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.arc(cx - r * 0.3, cy - r * 0.3, r * 0.22, 0, TAU)
+  ctx.fillStyle = 'rgba(255,255,255,0.88)'
+  ctx.fill()
+  ctx.restore()
+}
+
+export function paintBarcode(
+  ctx: CanvasRenderingContext2D,
+  left: number,
+  top: number,
+  w: number,
+  h: number,
+  color: string,
+): void {
+  ctx.save()
+  ctx.fillStyle = color
+  const bars = [2, 1, 3, 1, 2, 2, 1, 3, 1, 1, 2, 3, 1, 2, 1, 2, 3, 1, 2, 1]
+  const total = bars.reduce((sum, item) => sum + item + 1, 0)
+  let x = left
+  const unit = w / total
+  for (const width of bars) {
+    ctx.fillRect(x, top, Math.max(1, width * unit), h)
+    x += (width + 1) * unit
+  }
+  ctx.restore()
+}
+
+export function paintPine(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  leaf = '#2d5a47',
+  berry = '#d4af6a',
+): void {
+  const unit = Math.min(w, h)
+  ctx.save()
+  ctx.strokeStyle = leaf
+  ctx.lineCap = 'round'
+  ctx.lineWidth = Math.max(1.2, unit * 0.08)
+  ctx.beginPath()
+  ctx.moveTo(cx - w * 0.4, cy + h * 0.25)
+  ctx.quadraticCurveTo(cx, cy - h * 0.05, cx + w * 0.4, cy - h * 0.22)
+  ctx.stroke()
+  for (let index = -3; index <= 3; index += 1) {
+    const px = cx + (index / 3.5) * w * 0.34
+    const py = cy - (index / 3.5) * h * 0.16
+    ctx.beginPath()
+    ctx.moveTo(px, py)
+    ctx.lineTo(px - w * 0.12, py - h * 0.22)
+    ctx.moveTo(px, py)
+    ctx.lineTo(px + w * 0.08, py + h * 0.22)
+    ctx.stroke()
+  }
+  for (const [bx, by] of [
+    [-0.14, 0.08],
+    [0.08, -0.05],
+    [0.2, 0.06],
+  ] as const) {
+    ctx.beginPath()
+    ctx.arc(cx + bx * w, cy + by * h, unit * 0.075, 0, TAU)
+    ctx.fillStyle = berry
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+export function paintChampagne(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  gold = '#d4af6a',
+): void {
+  const unit = Math.min(w, h)
+  ctx.save()
+  paintSparkle(ctx, cx, cy, unit * 0.68, unit * 0.68, gold)
+  for (const [dx, dy, r] of [
+    [-0.3, -0.22, 0.1],
+    [0.32, -0.26, 0.08],
+    [-0.24, 0.28, 0.07],
+    [0.28, 0.24, 0.09],
+  ] as const) {
+    ctx.beginPath()
+    ctx.arc(cx + dx * w, cy + dy * h, unit * r, 0, TAU)
+    ctx.fillStyle = gold
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
 // ---------------------------------------------------------------------------
 // Pola latar
 // ---------------------------------------------------------------------------

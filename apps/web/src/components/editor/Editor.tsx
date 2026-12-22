@@ -1318,10 +1318,10 @@ export function Editor({
                     }`}
                   >
                     <StepIcon
-                      size={16}
+                      size={15}
                       strokeWidth={1.75}
                       aria-hidden="true"
-                      className="hidden shrink-0 sm:inline-block"
+                      className="shrink-0"
                     />
                     {item.label}
                   </button>

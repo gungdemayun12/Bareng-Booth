@@ -225,7 +225,7 @@ const LAYOUT_GROUPS: Array<{ id: LayoutGroup; label: string }> = [
 ]
 
 function layoutGroupOf(id: LayoutId): Exclude<LayoutGroup, 'all'> {
-  if (id.startsWith('single-')) return 'single'
+  if (id.startsWith('single-') || id === 'polaroid-4x5') return 'single'
   if (id.startsWith('strip-')) return 'strip'
   if (id.startsWith('grid-')) return 'grid'
   return 'row'

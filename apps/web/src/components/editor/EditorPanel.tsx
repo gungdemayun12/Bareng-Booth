@@ -71,8 +71,6 @@ interface EditorPanelProps {
   nextLabel: string
   nextIcon?: ReactNode
   isFirst: boolean
-  /** Panel di dalam bottom sheet mobile: tanpa kartu, sudut, dan bayangan sendiri. */
-  embedded?: boolean
 }
 
 const INPUT_CLASS =
@@ -476,7 +474,6 @@ export function EditorPanel({
   nextLabel,
   nextIcon,
   isFirst,
-  embedded = false,
 }: EditorPanelProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const stickerInputRef = useRef<HTMLInputElement | null>(null)
@@ -562,21 +559,9 @@ export function EditorPanel({
       : STICKERS_LIST.filter((item) => item.category === stickerCat)
 
   return (
-    <div
-      className={`relative flex h-full min-h-0 flex-col overflow-hidden bg-ed-panel ${
-        embedded
-          ? 'lg:rounded-lg lg:border lg:border-ed-line lg:shadow-[0_18px_40px_-20px_rgba(0,0,0,0.7)]'
-          : 'rounded-lg border border-ed-line shadow-[0_18px_40px_-20px_rgba(0,0,0,0.7)]'
-      }`}
-    >
-      <div
-        className={`min-h-0 flex-1 overflow-y-auto ${
-          embedded ? 'px-4 py-3 lg:p-5' : 'p-4 sm:p-5'
-        }`}
-      >
-        <div
-          className={`${embedded ? 'hidden lg:flex' : 'flex'} items-center justify-between gap-2`}
-        >
+    <div className="relative flex flex-col overflow-hidden rounded-lg border border-ed-line bg-ed-panel shadow-[0_18px_40px_-20px_rgba(0,0,0,0.7)] lg:h-full lg:min-h-0">
+      <div className="min-h-0 p-4 sm:p-5 lg:flex-1 lg:overflow-y-auto">
+        <div className="flex items-center justify-between gap-2">
           <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ed-highlight">
             Langkah {stepIndex + 1} dari {EDITOR_STEPS.length}
           </p>
@@ -1687,11 +1672,7 @@ export function EditorPanel({
         </div>
       </div>
 
-      <div
-        className={`flex shrink-0 items-center justify-between gap-2 border-t border-ed-line bg-ed-panel/95 px-4 py-3 backdrop-blur-sm sm:px-5 ${
-          embedded ? 'pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:py-3' : ''
-        }`}
-      >
+      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-ed-line bg-ed-panel/95 px-4 py-3 backdrop-blur-sm sm:px-5">
         <button
           type="button"
           onClick={onPrev}

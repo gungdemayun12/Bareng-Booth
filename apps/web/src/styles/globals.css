@@ -224,17 +224,6 @@
   }
 }
 
-@keyframes bb-sheet-up {
-  from {
-    transform: translateY(16px);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-
 @utility container-page {
   width: 100%;
   max-width: 72rem;
@@ -259,10 +248,12 @@
   color: var(--ed-text);
 }
 
-/* Editor memakai tinggi layar penuh; halaman di belakangnya tidak ikut bergulir. */
-html:has(.editor-workspace),
-body:has(.editor-workspace) {
-  overflow: hidden;
+/* Desktop memakai tinggi layar penuh; di mobile halaman editor tetap bisa digulir. */
+@media (min-width: 1024px) {
+  html:has(.editor-workspace),
+  body:has(.editor-workspace) {
+    overflow: hidden;
+  }
 }
 
 .editor-workspace :focus-visible {

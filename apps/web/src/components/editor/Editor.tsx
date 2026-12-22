@@ -9,6 +9,8 @@ import {
 } from 'react'
 import {
   ArrowLeft,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Download,
   Maximize2,
@@ -174,6 +176,7 @@ export function Editor({
   const [toast, setToast] = useState<string | null>(null)
   const [zoom, setZoom] = useState(ZOOM_MIN)
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 })
+  const [mobilePanelOpen, setMobilePanelOpen] = useState(false)
 
   const docRef = useRef(doc)
   docRef.current = doc
@@ -195,6 +198,8 @@ export function Editor({
   zoomRef.current = zoom
   const zoomAnchorRef = useRef<{ rx: number; ry: number } | null>(null)
   const viewportRef = useRef<HTMLDivElement | null>(null)
+  const mobileTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const mobileCloseRef = useRef<HTMLButtonElement | null>(null)
 
   const imagesRef = useRef<(HTMLImageElement | null)[]>([])
   const filteredRef = useRef<(HTMLCanvasElement | HTMLImageElement | null)[]>([])
@@ -486,6 +491,25 @@ export function Editor({
     const timer = window.setTimeout(() => setToast(null), 4200)
     return () => window.clearTimeout(timer)
   }, [toast])
+
+  const closeMobilePanel = useCallback((): void => {
+    setMobilePanelOpen(false)
+    window.requestAnimationFrame(() => mobileTriggerRef.current?.focus())
+  }, [])
+
+  useEffect(() => {
+    if (mobilePanelOpen) mobileCloseRef.current?.focus()
+  }, [mobilePanelOpen])
+
+  useEffect(() => {
+    if (!mobilePanelOpen) return
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || exportOpen) return
+      closeMobilePanel()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [mobilePanelOpen, exportOpen, closeMobilePanel])
 
   // Gambar pratinjau ke kanvas.
   useEffect(() => {
@@ -1231,7 +1255,7 @@ export function Editor({
 
   return (
     <section
-      className="editor-workspace flex h-[calc(100dvh-4rem)] flex-col overflow-hidden py-3 sm:py-4 lg:h-[calc(100vh-4rem)] lg:py-5"
+      className="editor-workspace flex h-[calc(100dvh-4rem)] flex-col overflow-hidden pt-3 pb-0 sm:pt-4 lg:h-[calc(100vh-4rem)] lg:py-5"
       aria-labelledby="editor-heading"
     >
       <div className="mx-auto flex min-h-0 w-full max-w-[1320px] flex-1 flex-col px-4 sm:px-6">
@@ -1300,17 +1324,17 @@ export function Editor({
           </div>
         </div>
 
-        <nav aria-label="Langkah editor" className="mt-3 shrink-0 lg:mt-5">
-          <ol className="grid grid-cols-4 gap-1.5 sm:grid-cols-7 lg:flex lg:gap-1.5 lg:overflow-x-auto lg:pb-1.5">
+        <nav aria-label="Langkah editor" className="mt-5 hidden shrink-0 lg:block">
+          <ol className="flex gap-1.5 overflow-x-auto pb-1.5">
             {EDITOR_STEPS.map((item, index) => {
               const active = step === item.id
               return (
-                <li key={item.id} className="min-w-0 lg:shrink-0">
+                <li key={item.id} className="shrink-0">
                   <button
                     type="button"
                     aria-current={active ? 'step' : undefined}
                     onClick={() => setStep(item.id)}
-                    className={`inline-flex h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-pill border px-1.5 text-[12px] font-semibold transition-colors lg:w-auto lg:px-3 lg:text-[13px] ${
+                    className={`inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-pill border px-3 text-[13px] font-semibold transition-colors ${
                       active
                         ? 'border-ed-accent-line bg-[#ff6b5e] text-ed-on-accent'
                         : 'border-ed-line-strong bg-ed-fill text-ed-muted-2 hover:border-ed-text hover:bg-ed-hover hover:text-ed-text'
@@ -1318,7 +1342,7 @@ export function Editor({
                   >
                     <span
                       aria-hidden="true"
-                      className={`hidden h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums lg:flex ${
+                      className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums ${
                         active ? 'bg-[#1f1b2d] text-[#fff8f0]' : 'bg-ed-hover text-ed-text'
                       }`}
                     >
@@ -1332,9 +1356,13 @@ export function Editor({
           </ol>
         </nav>
 
-        <div className="mt-3 grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] gap-3 lg:mt-5 lg:grid-cols-[minmax(0,1fr)_390px] lg:grid-rows-[minmax(0,1fr)] lg:gap-5 xl:grid-cols-[minmax(0,1fr)_430px]">
-          <div className="flex min-h-0 min-w-0 flex-col lg:min-h-0">
-            <div className="relative flex h-[min(27dvh,250px)] min-h-[180px] shrink-0 flex-col sm:h-[min(36dvh,340px)] lg:h-auto lg:min-h-0 lg:flex-1">
+        <div className="mt-3 flex min-h-0 flex-1 flex-col gap-3 lg:mt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_390px] lg:grid-rows-[minmax(0,1fr)] lg:gap-5 xl:grid-cols-[minmax(0,1fr)_430px]">
+          <div
+            className={`flex min-h-0 min-w-0 flex-1 flex-col lg:pb-0 ${
+              mobilePanelOpen ? 'pb-[43dvh]' : 'pb-[84px]'
+            }`}
+          >
+            <div className="relative flex min-h-0 flex-1 flex-col">
               <div
                 ref={viewportRef}
                 className="relative min-h-0 flex-1 overflow-auto overscroll-contain rounded-lg border border-ed-line bg-ed-stage p-3 sm:p-5"
@@ -1543,7 +1571,7 @@ export function Editor({
             {photos.length > 0 ? (
               <div
                 className={`mt-2 items-center gap-2.5 lg:mt-3 lg:flex ${
-                  step === 'potongan' ? 'flex' : 'hidden'
+                  step === 'potongan' ? (mobilePanelOpen ? 'hidden' : 'flex') : 'hidden'
                 }`}
               >
                 <span className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.12em] text-ed-muted">
@@ -1598,27 +1626,111 @@ export function Editor({
             </div>
           </div>
 
-          <aside className="min-h-0 min-w-0">
-            <EditorPanel
-              layoutId={activeLayoutId}
-              doc={doc}
-              step={step}
-              selection={selection}
-              photos={photos}
-              cropIndex={Math.min(cropIndex, Math.max(0, photos.length - 1))}
-              onCropIndexChange={setCropIndex}
-              onSelect={setSelection}
-              recentTemplates={recentTemplates}
-              backdropState={backdropState}
-              actions={actions}
-              onPrev={goPrev}
-              onNext={handleNext}
-              nextLabel={nextLabel}
-              nextIcon={
-                isLastStep ? <Download size={17} strokeWidth={1.5} aria-hidden="true" /> : undefined
-              }
-              isFirst={stepIndex === 0}
-            />
+          <aside
+            className={`fixed inset-x-0 bottom-0 z-30 flex flex-col lg:static lg:inset-auto lg:z-auto lg:h-auto lg:min-h-0 lg:min-w-0 ${
+              mobilePanelOpen ? 'h-[min(39dvh,350px)]' : ''
+            }`}
+          >
+            <button
+              ref={mobileTriggerRef}
+              type="button"
+              onClick={() => setMobilePanelOpen(true)}
+              aria-expanded={mobilePanelOpen}
+              aria-controls="editor-sheet"
+              className={`w-full cursor-pointer rounded-t-lg border-x border-t border-ed-line bg-ed-panel px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 text-left shadow-[0_-18px_40px_-24px_rgba(0,0,0,0.75)] ${
+                mobilePanelOpen ? 'hidden' : 'block'
+              } lg:hidden`}
+            >
+              <span
+                aria-hidden="true"
+                className="mx-auto mb-2 block h-1 w-9 rounded-pill bg-ed-line-strong"
+              />
+              <span className="flex items-center gap-3">
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ed-highlight">
+                    Langkah {stepIndex + 1} dari {EDITOR_STEPS.length}
+                  </span>
+                  <span className="truncate font-display text-lg font-semibold leading-tight text-ed-text">
+                    {EDITOR_STEPS[stepIndex]?.title}
+                  </span>
+                </span>
+                <span className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-md bg-[#ff6b5e] px-4 text-[13px] font-semibold text-ed-on-accent">
+                  Atur foto
+                  <ChevronUp size={18} strokeWidth={1.5} aria-hidden="true" />
+                </span>
+              </span>
+            </button>
+
+            <div
+              id="editor-sheet"
+              role="region"
+              aria-label="Pengaturan foto"
+              className={`min-h-0 flex-1 flex-col overflow-hidden rounded-t-lg border-x border-t border-ed-line bg-ed-panel shadow-[0_-18px_44px_-26px_rgba(0,0,0,0.8)] motion-safe:animate-[bb-sheet-up_200ms_cubic-bezier(0.2,0.8,0.2,1)] lg:flex lg:rounded-none lg:border-0 lg:bg-transparent lg:shadow-none lg:animate-none ${
+                mobilePanelOpen ? 'flex' : 'hidden'
+              }`}
+            >
+              <div className="flex shrink-0 items-center gap-1.5 border-b border-ed-line px-2 py-2 lg:hidden">
+                <div
+                  role="group"
+                  aria-label="Pilih langkah editor"
+                  className="flex min-w-0 flex-1 gap-1 overflow-x-auto"
+                >
+                  {EDITOR_STEPS.map((item) => {
+                    const active = step === item.id
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-current={active ? 'step' : undefined}
+                        onClick={() => setStep(item.id)}
+                        className={`inline-flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-pill border px-3.5 text-[12px] font-semibold transition-colors ${
+                          active
+                            ? 'border-ed-accent-line bg-[#ff6b5e] text-ed-on-accent'
+                            : 'border-ed-line-strong bg-ed-fill text-ed-muted-2 hover:border-ed-text hover:bg-ed-hover hover:text-ed-text'
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    )
+                  })}
+                </div>
+                <button
+                  ref={mobileCloseRef}
+                  type="button"
+                  aria-label="Tutup panel, perbesar pratinjau"
+                  title="Tutup panel"
+                  onClick={closeMobilePanel}
+                  className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-md border border-ed-line-strong text-ed-text transition-colors hover:bg-ed-hover"
+                >
+                  <ChevronDown size={18} strokeWidth={1.5} aria-hidden="true" />
+                </button>
+              </div>
+              <div className="min-h-0 flex-1">
+                <EditorPanel
+                  embedded={mobilePanelOpen}
+                  layoutId={activeLayoutId}
+                  doc={doc}
+                  step={step}
+                  selection={selection}
+                  photos={photos}
+                  cropIndex={Math.min(cropIndex, Math.max(0, photos.length - 1))}
+                  onCropIndexChange={setCropIndex}
+                  onSelect={setSelection}
+                  recentTemplates={recentTemplates}
+                  backdropState={backdropState}
+                  actions={actions}
+                  onPrev={goPrev}
+                  onNext={handleNext}
+                  nextLabel={nextLabel}
+                  nextIcon={
+                    isLastStep ? (
+                      <Download size={17} strokeWidth={1.5} aria-hidden="true" />
+                    ) : undefined
+                  }
+                  isFirst={stepIndex === 0}
+                />
+              </div>
+            </div>
           </aside>
         </div>
       </div>

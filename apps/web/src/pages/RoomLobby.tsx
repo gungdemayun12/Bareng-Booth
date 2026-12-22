@@ -40,6 +40,7 @@ import {
   isTemplateCompatible,
 } from '@/lib/editor/catalog'
 import { cn } from '@/lib/cn'
+import { COMPOSITION_META } from '@/lib/room/composition'
 import { roomShareUrl } from '@/lib/roomCode'
 import { usePageTitle } from '@/lib/usePageTitle'
 import { useRoomSocket, type RoomConnectionStatus } from '@/lib/useRoomSocket'
@@ -60,11 +61,6 @@ const STATUS_TONE: Record<RoomConnectionStatus, string> = {
   open: 'bg-mint-soft text-mint-deep',
   reconnecting: 'bg-paper-deep text-ink-soft',
   closed: 'bg-coral-soft text-coral-deep',
-}
-
-const COMPOSITION_LABEL: Record<CompositionMode, string> = {
-  split: 'Panel kiri dan kanan',
-  individual: 'Strip terpisah per orang',
 }
 
 function isCompositionMode(value: string): value is CompositionMode {
@@ -751,7 +747,7 @@ export function RoomLobby() {
                       Komposisi
                     </dt>
                     <dd className="mt-1 font-semibold text-ink">
-                      {COMPOSITION_LABEL[config.compositionMode]}
+                      {COMPOSITION_META[config.compositionMode].label}
                     </dd>
                   </div>
                   <div>
@@ -920,14 +916,10 @@ export function RoomLobby() {
                       label="Komposisi"
                       value={config.compositionMode}
                       disabled={dimmed}
-                      hint={
-                        config.compositionMode === 'split'
-                          ? 'Setiap sel dibagi dua panel: kamu di satu sisi, pasanganmu di sisi lain.'
-                          : 'Tiap orang mendapat strip sendiri, ditambah satu file gabungan grid.'
-                      }
+                      hint={COMPOSITION_META[config.compositionMode].hint}
                       options={COMPOSITION_MODES.map((mode) => ({
                         value: mode,
-                        label: COMPOSITION_LABEL[mode],
+                        label: COMPOSITION_META[mode].label,
                       }))}
                       onChange={(value) => {
                         if (!isCompositionMode(value)) return

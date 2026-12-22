@@ -8,6 +8,7 @@ import { uploadShot, ApiClientError } from '@/lib/api'
 import { playShutter, playTick } from '@/lib/audio'
 import { cn } from '@/lib/cn'
 import { captureVideoFrame } from '@/lib/image'
+import { COMPOSITION_META } from '@/lib/room/composition'
 import type { ScheduledSessionState, ShotStatusState } from '@/lib/useRoomSocket'
 import { useCamera } from '@/lib/useCamera'
 
@@ -553,9 +554,7 @@ export function RoomBooth({
               <div className="flex justify-between gap-3">
                 <dt className="text-ink-soft">Komposisi</dt>
                 <dd className="font-medium text-ink">
-                  {session.config.compositionMode === 'split'
-                    ? 'Panel kiri dan kanan'
-                    : 'File terpisah per orang'}
+                  {COMPOSITION_META[session.config.compositionMode].label}
                 </dd>
               </div>
               <div className="flex justify-between gap-3">

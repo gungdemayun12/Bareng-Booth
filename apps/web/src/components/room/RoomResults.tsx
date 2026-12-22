@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { zipSync } from 'fflate'
-import { Check, Download, Pencil, RotateCcw, TriangleAlert } from 'lucide-react'
+import { Check, Download, Pencil, RotateCcw, TriangleAlert, User, Users } from 'lucide-react'
 import {
   getLayoutById,
+  type CompositionMode,
   type Participant,
   type RoomConfig,
   type SessionPhotoDto,
@@ -18,6 +19,7 @@ import { formatCompactDate, formatStamp } from '@/lib/editor/export'
 import { applyFilterToImage, drawDocumentToCanvas, isFilterIdentity } from '@/lib/editor/render'
 import type { EditorDoc } from '@/lib/editor/types'
 import { canvasToBlob, downloadBlob, drawImageCover, loadImage } from '@/lib/image'
+import { COMPOSITION_META } from '@/lib/room/composition'
 
 const assetKey = (participantKey: string, shotIndex: number): string =>
   `${participantKey}:${shotIndex}`
@@ -123,7 +125,13 @@ export function RoomResults({
 }: RoomResultsProps) {
   const layout = getLayoutById(config.layoutId)
   const cells = layout.cells
-  const isIndividual = config.compositionMode === 'individual'
+
+  const [compositionView, setCompositionView] = useState<CompositionMode>(config.compositionMode)
+  const isIndividualView = compositionView === 'individual'
+
+  useEffect(() => {
+    setCompositionView(config.compositionMode)
+  }, [config.compositionMode])
 
   const [stage, setStage] = useState<'results' | 'editor'>('results')
 
@@ -243,10 +251,10 @@ export function RoomResults({
     }
   }, [sessionId, token, photos])
 
-  const splitPhotos = useMemo(() => {
-    if (config.compositionMode !== 'split') return []
-    return buildSplitPhotos(keys, cells, images, nameByKey)
-  }, [config.compositionMode, keys, cells, images, nameByKey])
+  const splitPhotos = useMemo(
+    () => buildSplitPhotos(keys, cells, images, nameByKey),
+    [keys, cells, images, nameByKey],
+  )
 
   const missingTiles = useMemo(() => {
     const map = new Map<string, string>()
@@ -274,11 +282,11 @@ export function RoomResults({
   }, [keys, cells, objectUrls, missingTiles])
 
   const currentPhotos = useMemo(() => {
-    if (isIndividual) {
+    if (isIndividualView) {
       return effectiveKey ? (individualPhotos[effectiveKey] ?? []) : []
     }
     return splitPhotos
-  }, [isIndividual, effectiveKey, individualPhotos, splitPhotos])
+  }, [isIndividualView, effectiveKey, individualPhotos, splitPhotos])
 
   const namesLabel = useMemo(() => {
     const names = keys.map((key) => nameByKey.get(key) ?? '').filter(Boolean)
@@ -449,7 +457,7 @@ export function RoomResults({
 
   if (stage === 'editor') {
     const storageKey = `room-${code}-${sessionId}${
-      isIndividual && effectiveKey ? `-${effectiveKey}` : ''
+      isIndividualView && effectiveKey ? `-${effectiveKey}` : ''
     }`
     return (
       <Editor
@@ -459,7 +467,11 @@ export function RoomResults({
         storageKey={storageKey}
         roomCode={code}
         headerEyebrow={`Room ${code}`}
-        headerTitle="Hias hasil berdua"
+        headerTitle={
+          isIndividualView
+            ? `Hias strip ${effectiveKey ? (nameByKey.get(effectiveKey) ?? 'peserta') : 'peserta'}`
+            : 'Hias satu frame bersama'
+        }
         backLabel="Kembali ke hasil"
         onBack={() => setStage('results')}
       />
@@ -499,7 +511,9 @@ export function RoomResults({
               {previewState === 'ready' && previewUrl ? (
                 <img
                   src={previewUrl}
-                  alt={`Pratinjau hasil foto ${namesLabel} dengan layout ${layout.name}`}
+                  alt={`Pratinjau ${
+                    isIndividualView ? 'strip peserta' : 'satu frame bersama'
+                  } dengan layout ${layout.name}`}
                   className="max-h-[30vh] w-auto max-w-full rounded-sm shadow-sticker sm:max-h-[60vh] lg:max-h-[68vh]"
                 />
               ) : previewState === 'error' ? (
@@ -528,13 +542,58 @@ export function RoomResults({
               )}
             </div>
 
-            {isIndividual && keys.length > 0 ? (
+            {keys.length > 1 ? (
               <Card className="order-2">
+                <h2 className="text-[15px] font-semibold text-ink">Susun hasil</h2>
+                <p className="mt-0.5 text-[13px] text-ink-soft">
+                  Pilih mau semua peserta tampil dalam satu frame atau tiap orang punya strip
+                  sendiri.
+                </p>
+                <div
+                  className="mt-3 grid gap-2 sm:grid-cols-2"
+                  role="group"
+                  aria-label="Pilih susunan hasil"
+                >
+                  {(['split', 'individual'] as const).map((mode) => {
+                    const active = compositionView === mode
+                    const Icon = mode === 'split' ? Users : User
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          setCompositionView(mode)
+                          setPreviewError(null)
+                        }}
+                        className={cn(
+                          'flex min-h-11 flex-col items-start gap-1 rounded-md border-2 p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
+                          active
+                            ? 'border-ink bg-coral-soft text-ink'
+                            : 'border-line bg-surface text-ink hover:border-ink/40 hover:bg-paper',
+                        )}
+                      >
+                        <span className="flex items-center gap-2 text-[13px] font-semibold">
+                          <Icon size={17} strokeWidth={1.5} aria-hidden="true" />
+                          {COMPOSITION_META[mode].label}
+                        </span>
+                        <span className="text-[12px] leading-relaxed text-ink-soft">
+                          {COMPOSITION_META[mode].short}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </Card>
+            ) : null}
+
+            {isIndividualView && keys.length > 1 ? (
+              <Card className="order-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="text-[15px] font-semibold text-ink">Tampilkan milik</h2>
                     <p className="mt-0.5 text-[13px] text-ink-soft">
-                      Mode individual: tiap orang punya strip sendiri dan bisa diedit terpisah.
+                      Pilih peserta yang mau dilihat dan diedit. Hasil gabungan tetap bisa diunduh.
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2" role="group" aria-label="Pilih peserta">
@@ -578,9 +637,9 @@ export function RoomResults({
                 Hias atau unduh hasil
               </h2>
               <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">
-                {isIndividual
-                  ? 'Strip yang dipilih di atas dipakai di editor. Setiap orang bisa memilih namanya sendiri.'
-                  : 'Editor memakai gabungan panel kiri dan kanan di tiap sel, sama seperti pratinjau.'}
+                {isIndividualView
+                  ? 'Strip peserta yang dipilih dipakai di editor. Kamu tetap bisa mengunduh gabungan grid semua peserta.'
+                  : 'Editor memakai satu frame berisi semua peserta yang tampil berdampingan di tiap sel.'}
               </p>
               <div className="mt-4 flex flex-col gap-2">
                 <Button
@@ -603,7 +662,7 @@ export function RoomResults({
                     ? 'Menyiapkan ZIP...'
                     : `Unduh semua foto mentah (${photos.length})`}
                 </Button>
-                {isIndividual ? (
+                {isIndividualView ? (
                   <Button
                     variant="secondary"
                     className="w-full"

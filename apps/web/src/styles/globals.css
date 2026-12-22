@@ -224,6 +224,17 @@
   }
 }
 
+@keyframes bb-sheet-up {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
 @utility container-page {
   width: 100%;
   max-width: 72rem;

@@ -24,117 +24,132 @@ interface CurtainTint {
 }
 
 function curtainSwatch(tint: CurtainTint): string {
-  const folds = `repeating-linear-gradient(90deg, ${tint.dark} 0px, ${tint.light} 10px, ${tint.sheen} 15px, ${tint.mid} 22px, ${tint.deep} 30px, ${tint.mid} 38px, ${tint.dark} 44px)`
-  const shade = `linear-gradient(180deg, rgba(10, 8, 18, 0.45) 0%, rgba(10, 8, 18, 0.16) 16%, rgba(10, 8, 18, 0) 32%, rgba(10, 8, 18, 0.28) 100%)`
+  const folds = `repeating-linear-gradient(90deg, ${tint.dark} 0px, ${tint.mid} 7px, ${tint.light} 13px, ${tint.sheen} 16px, ${tint.light} 20px, ${tint.deep} 28px, ${tint.dark} 36px)`
+  const shade = `radial-gradient(ellipse at 50% 25%, rgba(255,255,255,0.16) 0%, rgba(0,0,0,0.08) 55%, rgba(0,0,0,0.48) 100%)`
   return `${shade}, ${folds}`
 }
 
-function foldGradient(
-  ctx: CanvasRenderingContext2D,
-  x0: number,
-  x1: number,
-  foldCount: number,
-  tint: CurtainTint,
-): CanvasGradient {
-  const gradient = ctx.createLinearGradient(x0, 0, x1, 0)
-  const stop = (position: number, color: string): void => {
-    gradient.addColorStop(Math.min(1, Math.max(0, position)), color)
-  }
-  for (let fold = 0; fold < foldCount; fold += 1) {
-    const start = fold / foldCount
-    const span = 1 / foldCount
-    stop(start, tint.dark)
-    stop(start + span * 0.24, tint.light)
-    stop(start + span * 0.38, tint.sheen)
-    stop(start + span * 0.52, tint.light)
-    stop(start + span * 0.68, tint.mid)
-    stop(start + span * 0.84, tint.deep)
-    stop(start + span * 0.96, tint.dark)
-  }
-  stop(1, tint.dark)
-  return gradient
-}
-
-function fillFabric(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  width: number,
-  height: number,
-  foldCount: number,
-  tint: CurtainTint,
-): void {
-  ctx.fillStyle = foldGradient(ctx, x, x + width, foldCount, tint)
-  ctx.fillRect(x, y, width, height)
-}
-
-/** Korden satin dengan lipatan vertikal, cahaya dari atas, dan valance bergelombang. */
+/** Korden beludru studio realistis dengan lipatan organik, pencahayaan softbox, dan tekstur halus. */
 function drawCurtain(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
   tint: CurtainTint,
 ): void {
-  const folds = Math.max(6, Math.round((width / height) * 9))
-  fillFabric(ctx, 0, 0, width, height, folds, tint)
-
-  const minDim = Math.min(width, height)
-  const maxDim = Math.max(width, height)
-  const glow = ctx.createRadialGradient(
-    width * 0.5,
-    height * 0.2,
-    minDim * 0.04,
-    width * 0.5,
-    height * 0.2,
-    maxDim * 0.72,
-  )
-  glow.addColorStop(0, 'rgba(255, 255, 255, 0.24)')
-  glow.addColorStop(0.55, 'rgba(255, 255, 255, 0.06)')
-  glow.addColorStop(1, 'rgba(255, 255, 255, 0)')
-  ctx.fillStyle = glow
+  // Base fabric fill
+  ctx.fillStyle = tint.deep
   ctx.fillRect(0, 0, width, height)
 
-  const depth = ctx.createLinearGradient(0, 0, 0, height)
-  depth.addColorStop(0, 'rgba(0, 0, 0, 0.06)')
-  depth.addColorStop(0.6, 'rgba(0, 0, 0, 0)')
-  depth.addColorStop(1, 'rgba(0, 0, 0, 0.36)')
-  ctx.fillStyle = depth
-  ctx.fillRect(0, 0, width, height)
-
-  const valanceHeight = Math.max(18, height * 0.13)
-  const swags = Math.max(3, Math.round((width / height) * 3.2))
-  const shoulderY = valanceHeight * 0.62
-  const valance = new Path2D()
-  valance.moveTo(0, 0)
-  valance.lineTo(width, 0)
-  valance.lineTo(width, shoulderY)
-  for (let swag = swags; swag > 0; swag -= 1) {
-    const right = (width * swag) / swags
-    const left = (width * (swag - 1)) / swags
-    valance.quadraticCurveTo((left + right) / 2, valanceHeight * 1.52, left, shoulderY)
+  // Organic non-uniform vertical drapes (varied fold widths so it doesn't look repetitive/cartoon)
+  const foldCount = Math.max(9, Math.round((width / height) * 12))
+  let cursor = 0
+  let seed = 17
+  const nextRand = () => {
+    seed = (seed * 9301 + 49297) % 233280
+    return seed / 233280
   }
-  valance.closePath()
 
-  const dropShadow = ctx.createLinearGradient(0, shoulderY, 0, valanceHeight * 1.46)
-  dropShadow.addColorStop(0, 'rgba(0, 0, 0, 0.4)')
-  dropShadow.addColorStop(1, 'rgba(0, 0, 0, 0)')
-  ctx.fillStyle = dropShadow
-  ctx.fillRect(0, shoulderY, width, valanceHeight * 0.64)
+  for (let i = 0; i < foldCount; i += 1) {
+    const isLast = i === foldCount - 1
+    const baseW = width / foldCount
+    const foldW = isLast ? width - cursor : baseW * (0.78 + nextRand() * 0.44)
+    const x0 = cursor
+    const x1 = Math.min(width, cursor + foldW)
+    const peak = 0.34 + nextRand() * 0.22
+    const grad = ctx.createLinearGradient(x0, 0, x1, 0)
+    grad.addColorStop(0, tint.deep)
+    grad.addColorStop(0.18, tint.dark)
+    grad.addColorStop(peak - 0.1, tint.mid)
+    grad.addColorStop(peak, tint.light)
+    grad.addColorStop(Math.min(0.82, peak + 0.08), tint.sheen)
+    grad.addColorStop(Math.min(0.9, peak + 0.18), tint.mid)
+    grad.addColorStop(0.94, tint.dark)
+    grad.addColorStop(1, tint.deep)
+    ctx.fillStyle = grad
+    ctx.fillRect(x0 - 0.5, 0, x1 - x0 + 1, height)
+    cursor = x1
+  }
 
-  ctx.save()
-  ctx.clip(valance)
-  fillFabric(ctx, 0, 0, width, valanceHeight * 1.16, Math.max(8, Math.round(folds * 1.5)), tint)
-  const valanceShade = ctx.createLinearGradient(0, 0, 0, valanceHeight * 1.12)
-  valanceShade.addColorStop(0, 'rgba(255, 255, 255, 0.18)')
-  valanceShade.addColorStop(0.45, 'rgba(0, 0, 0, 0.02)')
-  valanceShade.addColorStop(1, 'rgba(0, 0, 0, 0.32)')
-  ctx.fillStyle = valanceShade
-  ctx.fillRect(0, 0, width, valanceHeight * 1.2)
-  ctx.restore()
+  // Subtle vertical velvet weave & softbox falloff
+  const maxDim = Math.max(width, height)
+  const keyLight = ctx.createRadialGradient(
+    width * 0.5,
+    height * 0.28,
+    maxDim * 0.04,
+    width * 0.5,
+    height * 0.34,
+    maxDim * 0.78,
+  )
+  keyLight.addColorStop(0, 'rgba(255, 250, 242, 0.22)')
+  keyLight.addColorStop(0.45, 'rgba(255, 250, 242, 0.05)')
+  keyLight.addColorStop(0.78, 'rgba(8, 6, 14, 0.24)')
+  keyLight.addColorStop(1, 'rgba(5, 4, 10, 0.62)')
+  ctx.fillStyle = keyLight
+  ctx.fillRect(0, 0, width, height)
 
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.32)'
-  ctx.lineWidth = Math.max(1, height * 0.0035)
-  ctx.stroke(valance)
+  // Overhead rail shadow (natural studio ceiling shadow, no cartoon scallop)
+  const topShadow = ctx.createLinearGradient(0, 0, 0, height * 0.18)
+  topShadow.addColorStop(0, 'rgba(5, 4, 10, 0.55)')
+  topShadow.addColorStop(1, 'rgba(5, 4, 10, 0)')
+  ctx.fillStyle = topShadow
+  ctx.fillRect(0, 0, width, height * 0.18)
+}
+
+function drawStudioCyclorama(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  centerColor: string,
+  midColor: string,
+  edgeColor: string,
+): void {
+  const maxDim = Math.max(width, height)
+  const grad = ctx.createRadialGradient(
+    width * 0.5,
+    height * 0.36,
+    maxDim * 0.05,
+    width * 0.5,
+    height * 0.42,
+    maxDim * 0.78,
+  )
+  grad.addColorStop(0, centerColor)
+  grad.addColorStop(0.55, midColor)
+  grad.addColorStop(1, edgeColor)
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, width, height)
+
+  // Subtle seamless paper floor horizon
+  const floor = ctx.createLinearGradient(0, height * 0.72, 0, height)
+  floor.addColorStop(0, 'rgba(0, 0, 0, 0)')
+  floor.addColorStop(1, 'rgba(15, 12, 22, 0.22)')
+  ctx.fillStyle = floor
+  ctx.fillRect(0, height * 0.72, width, height * 0.28)
+}
+
+function drawStudioBokeh(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+  drawStudioCyclorama(ctx, width, height, '#251e34', '#161221', '#09070f')
+  const unit = Math.min(width, height)
+  let seed = 42
+  const rand = () => {
+    seed = (seed * 9301 + 49297) % 233280
+    return seed / 233280
+  }
+  const tones = ['rgba(255, 214, 145, ', 'rgba(255, 182, 160, ', 'rgba(195, 220, 255, ']
+  for (let i = 0; i < 28; i += 1) {
+    const x = rand() * width
+    const y = rand() * height * 0.88
+    const r = unit * (0.03 + rand() * 0.08)
+    const alpha = 0.06 + rand() * 0.14
+    const tone = tones[i % tones.length] ?? tones[0]!
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, `${tone}${alpha.toFixed(2)})`)
+    g.addColorStop(0.7, `${tone}${(alpha * 0.45).toFixed(2)})`)
+    g.addColorStop(1, `${tone}0)`)
+    ctx.fillStyle = g
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, Math.PI * 2)
+    ctx.fill()
+  }
 }
 
 function curtainPreset(id: string, name: string, tint: CurtainTint): BackdropPreset {
@@ -150,47 +165,79 @@ function curtainPreset(id: string, name: string, tint: CurtainTint): BackdropPre
 
 export const BACKDROP_LIST: BackdropPreset[] = [
   curtainPreset('korden-merah', 'Korden Merah', {
-    sheen: '#ffb3b8',
-    light: '#e85264',
-    mid: '#c0273d',
-    dark: '#7a1024',
-    deep: '#470814',
+    sheen: '#d64557',
+    light: '#a82235',
+    mid: '#7a1222',
+    dark: '#4a0813',
+    deep: '#290409',
   }),
   curtainPreset('korden-biru', 'Korden Biru', {
-    sheen: '#b3d4ff',
-    light: '#4b87e8',
-    mid: '#2458b8',
-    dark: '#123578',
-    deep: '#091f4d',
+    sheen: '#4e83d4',
+    light: '#2e5ba8',
+    mid: '#1b3c78',
+    dark: '#0f234a',
+    deep: '#071229',
   }),
   curtainPreset('korden-hitam', 'Korden Hitam', {
-    sheen: '#8a8aa6',
-    light: '#454560',
-    mid: '#262636',
-    dark: '#12121c',
-    deep: '#06060b',
+    sheen: '#5c5c70',
+    light: '#3a3a4a',
+    mid: '#22222e',
+    dark: '#12121a',
+    deep: '#08080d',
   }),
   curtainPreset('korden-emas', 'Korden Emas', {
-    sheen: '#fff0b8',
-    light: '#e8bb55',
-    mid: '#b98a2f',
-    dark: '#7e5a19',
-    deep: '#4a320c',
+    sheen: '#e0b860',
+    light: '#b88b35',
+    mid: '#87621d',
+    dark: '#573d0e',
+    deep: '#302006',
   }),
   curtainPreset('korden-hijau', 'Korden Hijau', {
-    sheen: '#b8f5da',
-    light: '#49b58e',
-    mid: '#237f62',
-    dark: '#125341',
-    deep: '#092f26',
+    sheen: '#3f9c7a',
+    light: '#247358',
+    mid: '#154d3b',
+    dark: '#0b3024',
+    deep: '#051a13',
   }),
-  curtainPreset('korden-pink', 'Korden Merah Muda', {
-    sheen: '#ffe0eb',
-    light: '#f58cb3',
-    mid: '#cc5286',
-    dark: '#8f2c5a',
-    deep: '#591538',
+  curtainPreset('korden-pink', 'Korden Rosé', {
+    sheen: '#df7aa0',
+    light: '#b85078',
+    mid: '#852e52',
+    dark: '#521831',
+    deep: '#2e0b1b',
   }),
+  {
+    id: 'studio-putih',
+    name: 'Studio Putih',
+    swatch: 'radial-gradient(circle at 50% 38%, #ffffff 0%, #ebe9e4 62%, #cfc9c0 100%)',
+    draw(ctx, width, height) {
+      drawStudioCyclorama(ctx, width, height, '#ffffff', '#efede8', '#d4cec4')
+    },
+  },
+  {
+    id: 'studio-abu',
+    name: 'Studio Abu',
+    swatch: 'radial-gradient(circle at 50% 38%, #a6a9b2 0%, #6d707a 62%, #3f424a 100%)',
+    draw(ctx, width, height) {
+      drawStudioCyclorama(ctx, width, height, '#a6a9b2', '#6d707a', '#3d4048')
+    },
+  },
+  {
+    id: 'studio-krem',
+    name: 'Studio Krem',
+    swatch: 'radial-gradient(circle at 50% 38%, #f5ece0 0%, #dccab4 62%, #b59d82 100%)',
+    draw(ctx, width, height) {
+      drawStudioCyclorama(ctx, width, height, '#f5ece0', '#dccab4', '#b59d82')
+    },
+  },
+  {
+    id: 'studio-bokeh',
+    name: 'Studio Bokeh',
+    swatch: 'radial-gradient(circle at 35% 30%, rgba(255,214,145,0.45) 0%, transparent 45%), radial-gradient(circle at 70% 60%, rgba(255,182,160,0.3) 0%, transparent 45%), #161221',
+    draw(ctx, width, height) {
+      drawStudioBokeh(ctx, width, height)
+    },
+  },
 ]
 
 export const BACKDROP_MAP: Record<string, BackdropPreset> = Object.fromEntries(
@@ -205,10 +252,10 @@ export function getBackdrop(id: string | null | undefined): BackdropPreset | nul
 const WASM_BASE = '/mediapipe/wasm'
 const MODEL_URL = '/models/selfie_segmenter.tflite'
 const SEGMENT_EDGE = 512
-const EDGE_LOW = 0.34
-const EDGE_HIGH = 0.9
+const EDGE_LOW = 0.52
+const EDGE_HIGH = 0.88
 const MIN_PERSON_COVERAGE = 0.015
-const MIN_COMPONENT_RATIO = 0.0015
+const MIN_COMPONENT_RATIO = 0.002
 
 let segmenterPromise: Promise<ImageSegmenter> | null = null
 
@@ -369,7 +416,7 @@ async function composite(
     // Model selfie segmenter: nilai tinggi berarti orang, rendah berarti latar.
     alpha[index] = smoothstep(raw)
   }
-  const cleaned = erodeAlpha(alpha, maskWidth, maskHeight)
+  const cleaned = erodeAlpha(erodeAlpha(alpha, maskWidth, maskHeight), maskWidth, maskHeight)
   cleanComponents(cleaned, maskWidth, maskHeight)
 
   const maskCanvas = document.createElement('canvas')
@@ -408,7 +455,7 @@ async function composite(
   layerCtx.drawImage(source, 0, 0, outW, outH)
   layerCtx.globalCompositeOperation = 'destination-in'
   if ('filter' in layerCtx) {
-    layerCtx.filter = `blur(${Math.max(1, Math.round(outW / 450))}px)`
+    layerCtx.filter = `blur(${Math.max(1, Math.round(outW / 700))}px)`
   }
   layerCtx.drawImage(maskCanvas, 0, 0, outW, outH)
   layerCtx.filter = 'none'

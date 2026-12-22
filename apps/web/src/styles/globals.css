@@ -248,14 +248,6 @@
   color: var(--ed-text);
 }
 
-/* Desktop memakai tinggi layar penuh; di mobile halaman editor tetap bisa digulir. */
-@media (min-width: 1024px) {
-  html:has(.editor-workspace),
-  body:has(.editor-workspace) {
-    overflow: hidden;
-  }
-}
-
 .editor-workspace :focus-visible {
   outline-color: var(--ed-focus);
 }

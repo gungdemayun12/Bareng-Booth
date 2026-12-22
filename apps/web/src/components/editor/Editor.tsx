@@ -1290,10 +1290,10 @@ export function Editor({
 
   return (
     <section
-      className="editor-workspace flex min-h-[calc(100dvh-4rem)] flex-col pt-3 pb-6 sm:pt-4 lg:h-[calc(100vh-4rem)] lg:min-h-0 lg:overflow-hidden lg:py-5"
+      className="editor-workspace flex min-h-[calc(100dvh-4rem)] flex-col pt-3 pb-10 sm:pt-4 lg:py-6"
       aria-labelledby="editor-heading"
     >
-      <div className="mx-auto w-full max-w-[1320px] px-4 sm:px-6 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
+      <div className="mx-auto w-full max-w-[1320px] px-4 sm:px-6">
         <div className="flex items-center justify-between gap-2 sm:flex-wrap sm:items-start sm:gap-3">
           <div className="flex min-w-0 flex-1 items-center gap-1 sm:block">
             {onBack ? (
@@ -1390,9 +1390,9 @@ export function Editor({
           </ol>
         </nav>
 
-        <div className="mt-3 flex flex-col gap-3 lg:mt-5 lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_390px] lg:grid-rows-[minmax(0,1fr)] lg:gap-5 xl:grid-cols-[minmax(0,1fr)_430px]">
-          <div className="flex min-w-0 flex-col lg:min-h-0">
-            <div className="relative flex h-[min(46dvh,360px)] min-h-[220px] shrink-0 flex-col sm:h-[min(48dvh,420px)] lg:h-auto lg:min-h-0 lg:flex-1">
+        <div className="mt-3 flex flex-col gap-3 lg:mt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_390px] lg:items-start lg:gap-5 xl:grid-cols-[minmax(0,1fr)_430px]">
+          <div className="flex min-w-0 flex-col lg:sticky lg:top-20">
+            <div className="relative flex h-[min(46dvh,360px)] min-h-[220px] shrink-0 flex-col sm:h-[min(48dvh,420px)] lg:h-[min(68dvh,640px)]">
               <div
                 ref={viewportRef}
                 className="relative min-h-0 flex-1 overflow-auto overscroll-contain rounded-lg border border-ed-line bg-ed-stage p-3 sm:p-5"

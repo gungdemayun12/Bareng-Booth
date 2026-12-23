@@ -22,7 +22,7 @@ api.get('/', (c) =>
   ok(c, {
     name: 'BarengBooth API',
     version: WORKER_VERSION,
-    docs: 'Lihat PRD-Photobooth-Online.md §10',
+    docs: 'BarengBooth API',
   }),
 )
 

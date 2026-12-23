@@ -1,8 +1,6 @@
 # BarengBooth
 
 Photobooth online gratis untuk foto solo maupun berdua (LDR) : 100% berjalan di Cloudflare.
-Dokumen produk lengkap ada di [`PRD-Photobooth-Online.md`](./PRD-Photobooth-Online.md) dan menjadi
-sumber kebenaran untuk implementasi fase berikutnya.
 
 ## Status saat ini
 

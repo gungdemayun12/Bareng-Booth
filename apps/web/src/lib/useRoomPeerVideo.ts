@@ -204,6 +204,7 @@ export function useRoomPeerVideo({
           // Abaikan error signaling sementara
         }
       })()
+    })
 
     // Inisiasi offer awal dari pihak polite jika belum ada negosiasi
     if (polite) {

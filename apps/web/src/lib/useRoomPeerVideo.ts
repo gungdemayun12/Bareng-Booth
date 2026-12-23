@@ -31,18 +31,30 @@ const DEFAULT_ICE_SERVERS: IceServerEntry[] = [
   { urls: 'stun:stun.l.google.com:19302' },
 ]
 
+const TURN_TIMEOUT_MS = 2500
+const ICE_RETRY_DELAYS = [800, 1600, 3200]
+const MAX_BUFFERED_SIGNALS = 200
+
 interface PeerBundle {
   pc: RTCPeerConnection
-  transceiver: RTCRtpTransceiver
-  polite: boolean
-  makingOffer: boolean
+  /** Diisi saat offer pertama: transceiver dibuat sendiri oleh initiator, atau mengikuti m-line offer di answerer. */
+  transceiver: RTCRtpTransceiver | null
+  remoteStream: MediaStream
+  /** Hanya sisi dengan kunci lebih kecil yang boleh memulai offer. */
+  initiator: boolean
+  chain: Promise<void>
   pendingIce: RTCIceCandidateInit[]
+  retryTimer: number | null
+  retryCount: number
+  makingOffer: boolean
 }
 
 /**
  * Jaringan video many-to-many untuk room grup.
- * Satu RTCPeerConnection per peserta lain (mesh penuh), negosiasi gaya
- * "perfect negotiation" dengan penentu polite dari perbandingan kunci.
+ * Satu RTCPeerConnection per peserta lain (mesh penuh) dengan negosiasi
+ * deterministik: hanya kunci lebih kecil yang mengirim offer sehingga tidak
+ * pernah terjadi glare. Konfigurasi ICE diambil sekali per sesi dan tidak
+ * pernah membuat ulang peer connection yang sedang bernegosiasi.
  */
 export function useRoomPeerVideo({
   enabled,
@@ -55,11 +67,6 @@ export function useRoomPeerVideo({
 }: UseRoomPeerVideoOptions): RoomPeerVideoState {
   const [remoteStreams, setRemoteStreams] = useState<Map<string, MediaStream>>(() => new Map())
   const [peerStatuses, setPeerStatuses] = useState<Map<string, PeerVideoStatus>>(() => new Map())
-  const [iceServers, setIceServers] = useState<IceServerEntry[]>([])
-
-  const peersRef = useRef<Map<string, PeerBundle>>(new Map())
-  const reconcileRef = useRef<((keys: string[]) => void) | null>(null)
-  const syncTracksRef = useRef<(() => void) | null>(null)
 
   const sendRef = useRef(send)
   sendRef.current = send
@@ -67,55 +74,28 @@ export function useRoomPeerVideo({
   subscribeRtcRef.current = subscribeRtc
   const localStreamRef = useRef(localStream)
   localStreamRef.current = localStream
-  const iceServersRef = useRef(iceServers)
-  iceServersRef.current = iceServers
   const peerKeysRef = useRef(peerKeys)
   peerKeysRef.current = peerKeys
+  const reconcileRef = useRef<((keys: string[]) => void) | null>(null)
+  const syncTracksRef = useRef<(() => void) | null>(null)
 
   const peerKeySignature = [...peerKeys].sort().join('|')
-
-  useEffect(() => {
-    if (!enabled || !roomCode) {
-      setIceServers([])
-      return
-    }
-    let cancelled = false
-    void (async () => {
-      try {
-        const res = await fetch(`/api/rooms/${encodeURIComponent(roomCode)}/turn`)
-        if (cancelled) return
-        if (!res.ok) {
-          setIceServers(DEFAULT_ICE_SERVERS)
-          return
-        }
-        const json = await res.json()
-        const servers = json?.iceServers
-        setIceServers(
-          Array.isArray(servers) && servers.length > 0
-            ? (servers as IceServerEntry[])
-            : DEFAULT_ICE_SERVERS,
-        )
-      } catch {
-        if (!cancelled) setIceServers(DEFAULT_ICE_SERVERS)
-      }
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [enabled, roomCode])
 
   useEffect(() => {
     if (!enabled || !selfKey) return
     if (typeof RTCPeerConnection === 'undefined') return
 
-    const peers = peersRef.current
-    peers.clear()
-
-    const config: RTCConfiguration = {
-      iceServers: iceServersRef.current.length > 0 ? iceServersRef.current : DEFAULT_ICE_SERVERS,
-    }
+    const ownKey = selfKey
+    const peers = new Map<string, PeerBundle>()
+    const pendingSignals: RtcSignalMessage[] = []
+    let disposed = false
+    let iceReady = false
+    let iceServers: IceServerEntry[] = DEFAULT_ICE_SERVERS
+    const controller = new AbortController()
+    let turnTimer: number | null = null
 
     const publishStatus = (key: string, status: PeerVideoStatus) => {
+      if (disposed) return
       setPeerStatuses((current) => {
         if (current.get(key) === status) return current
         const next = new Map(current)
@@ -125,6 +105,7 @@ export function useRoomPeerVideo({
     }
 
     const publishStream = (key: string, stream: MediaStream | null) => {
+      if (disposed) return
       setRemoteStreams((current) => {
         if (!stream) {
           if (!current.has(key)) return current
@@ -139,81 +120,167 @@ export function useRoomPeerVideo({
       })
     }
 
-    const syncTrack = (bundle: PeerBundle) => {
-      const track = localStreamRef.current?.getVideoTracks()[0] ?? null
-      void bundle.transceiver.sender.replaceTrack(track).catch(() => undefined)
+    const enqueue = (bundle: PeerBundle, task: () => Promise<void>) => {
+      bundle.chain = bundle.chain.then(() => task()).catch(() => undefined)
     }
 
-    const sendOffer = async (bundle: PeerBundle, peerKey: string) => {
+    const clearRetry = (bundle: PeerBundle) => {
+      if (bundle.retryTimer !== null) {
+        window.clearTimeout(bundle.retryTimer)
+        bundle.retryTimer = null
+      }
+    }
+
+    const syncTrack = async (bundle: PeerBundle) => {
+      if (!bundle.transceiver) return
+      const track = localStreamRef.current?.getVideoTracks()[0] ?? null
+      if (bundle.transceiver.sender.track === track) return
+      try {
+        await bundle.transceiver.sender.replaceTrack(track)
+      } catch {
+        // Track bisa berakhir saat kamera dimatikan; negosiasi tetap jalan.
+      }
+    }
+
+    const flushPendingIce = async (bundle: PeerBundle) => {
+      if (!bundle.pc.remoteDescription) return
+      const queued = bundle.pendingIce.splice(0)
+      for (const candidate of queued) {
+        try {
+          await bundle.pc.addIceCandidate(candidate)
+        } catch {
+          // Candidate usang diabaikan.
+        }
+      }
+    }
+
+    const makeOffer = async (bundle: PeerBundle, peerKey: string, iceRestart: boolean) => {
+      if (disposed || !iceReady) return
       const pc = bundle.pc
       if (bundle.makingOffer || pc.signalingState !== 'stable') return
+      bundle.makingOffer = true
       try {
-        bundle.makingOffer = true
-        await pc.setLocalDescription()
-        if (pc.localDescription?.sdp) {
-          sendRef.current('rtc.offer', { to: peerKey, sdp: pc.localDescription.sdp })
-        }
+        await syncTrack(bundle)
+        if (disposed || pc.signalingState !== 'stable') return
+        const offer = await pc.createOffer(iceRestart ? { iceRestart: true } : undefined)
+        if (disposed || pc.signalingState !== 'stable') return
+        await pc.setLocalDescription(offer)
+        if (disposed || !pc.localDescription?.sdp) return
+        sendRef.current('rtc.offer', { to: peerKey, sdp: pc.localDescription.sdp })
       } catch {
-        // Abaikan error negosiasi sementara
+        // Gagal membuat offer sementara; koneksi akan mencoba lagi saat failed.
       } finally {
         bundle.makingOffer = false
       }
     }
 
-    const handleSignal = async (bundle: PeerBundle, peerKey: string, msg: RtcSignalMessage) => {
+    const handleFailure = (bundle: PeerBundle, peerKey: string) => {
+      if (disposed) return
+      if (!bundle.initiator) {
+        publishStatus(peerKey, 'failed')
+        return
+      }
+      if (bundle.retryTimer !== null) return
+      if (bundle.retryCount >= ICE_RETRY_DELAYS.length) {
+        publishStatus(peerKey, 'failed')
+        return
+      }
+      const delay = ICE_RETRY_DELAYS[bundle.retryCount] ?? 3200
+      bundle.retryCount += 1
+      publishStatus(peerKey, 'connecting')
+      bundle.retryTimer = window.setTimeout(() => {
+        bundle.retryTimer = null
+        if (disposed) return
+        enqueue(bundle, () => makeOffer(bundle, peerKey, true))
+      }, delay)
+    }
+
+    const handleSignal = async (peerKey: string, msg: RtcSignalMessage) => {
+      if (disposed || !iceReady) return
+      let bundle = peers.get(peerKey)
+      if (!bundle) {
+        if (msg.type !== 'rtc.offer') return
+        bundle = createPeer(peerKey)
+      }
       const pc = bundle.pc
+
+      if (msg.type === 'rtc.offer') {
+        if (pc.signalingState !== 'stable') return
+        publishStatus(peerKey, 'connecting')
+        await pc.setRemoteDescription({ type: 'offer', sdp: msg.payload.sdp })
+        const transceiver =
+          pc.getTransceivers().find((item) => item.mid !== null) ?? pc.getTransceivers()[0] ?? null
+        if (!transceiver) return
+        transceiver.direction = 'sendrecv'
+        bundle.transceiver = transceiver
+        await syncTrack(bundle)
+        await flushPendingIce(bundle)
+        const answer = await pc.createAnswer()
+        if (disposed || (pc.signalingState as string) !== 'have-remote-offer') return
+        await pc.setLocalDescription(answer)
+        if (disposed || !pc.localDescription?.sdp) return
+        sendRef.current('rtc.answer', { to: peerKey, sdp: pc.localDescription.sdp })
+        return
+      }
+
+      if (msg.type === 'rtc.answer') {
+        if (pc.signalingState !== 'have-local-offer') return
+        await pc.setRemoteDescription({ type: 'answer', sdp: msg.payload.sdp })
+        await flushPendingIce(bundle)
+        return
+      }
+
+      const candidate = msg.payload.candidate as RTCIceCandidateInit
+      if (!candidate?.candidate) return
+      if (!pc.remoteDescription) {
+        bundle.pendingIce.push(candidate)
+        return
+      }
       try {
-        if (msg.type === 'rtc.offer') {
-          const collision = bundle.makingOffer || pc.signalingState !== 'stable'
-          if (!bundle.polite && collision) return
-          await pc.setRemoteDescription({ type: 'offer', sdp: msg.payload.sdp })
-          syncTrack(bundle)
-          await pc.setLocalDescription()
-          if (pc.localDescription?.sdp) {
-            sendRef.current('rtc.answer', { to: peerKey, sdp: pc.localDescription.sdp })
-          }
-          for (const candidate of bundle.pendingIce.splice(0)) {
-            await pc.addIceCandidate(candidate).catch(() => undefined)
-          }
-        } else if (msg.type === 'rtc.answer') {
-          if (pc.signalingState === 'have-local-offer') {
-            await pc.setRemoteDescription({ type: 'answer', sdp: msg.payload.sdp })
-            for (const candidate of bundle.pendingIce.splice(0)) {
-              await pc.addIceCandidate(candidate).catch(() => undefined)
-            }
-          }
-        } else if (msg.type === 'rtc.ice') {
-          const candidate = msg.payload.candidate as RTCIceCandidateInit
-          if (pc.remoteDescription) {
-            await pc.addIceCandidate(candidate).catch(() => undefined)
-          } else {
-            bundle.pendingIce.push(candidate)
-          }
-        }
+        await pc.addIceCandidate(candidate)
       } catch {
-        // Abaikan error signaling sementara
+        // Candidate usang diabaikan.
       }
     }
 
-    const createPeer = (peerKey: string): PeerBundle => {
-      const pc = new RTCPeerConnection(config)
-      const transceiver = pc.addTransceiver('video', { direction: 'sendrecv' })
+    const handleRemoteSignal = (msg: RtcSignalMessage) => {
+      const from = msg.payload.from
+      if (!from || from === ownKey) return
+      if (!iceReady) {
+        if (pendingSignals.length < MAX_BUFFERED_SIGNALS) pendingSignals.push(msg)
+        return
+      }
+      let bundle = peers.get(from)
+      if (!bundle) {
+        if (msg.type !== 'rtc.offer') return
+        bundle = createPeer(from)
+      }
+      enqueue(bundle, () => handleSignal(from, msg))
+    }
+
+    function createPeer(peerKey: string): PeerBundle {
+      const pc = new RTCPeerConnection({ iceServers })
+      const initiator = ownKey < peerKey
+      // Answerer tidak menambah transceiver sendiri: transceiver dibuat dari m-line
+      // offer agar tidak muncul m-line ganda recvonly.
+      const transceiver = initiator ? pc.addTransceiver('video', { direction: 'sendrecv' }) : null
       const bundle: PeerBundle = {
         pc,
         transceiver,
-        polite: selfKey < peerKey,
-        makingOffer: false,
+        remoteStream: new MediaStream(),
+        initiator,
+        chain: Promise.resolve(),
         pendingIce: [],
+        retryTimer: null,
+        retryCount: 0,
+        makingOffer: false,
       }
       peers.set(peerKey, bundle)
       publishStatus(peerKey, 'connecting')
-      syncTrack(bundle)
+      void syncTrack(bundle)
 
-      pc.onnegotiationneeded = () => {
-        void sendOffer(bundle, peerKey)
-      }
       pc.onicecandidate = (event) => {
-        if (!event.candidate) return
+        if (disposed || !event.candidate?.candidate) return
         sendRef.current('rtc.ice', {
           to: peerKey,
           candidate: {
@@ -224,46 +291,81 @@ export function useRoomPeerVideo({
           },
         })
       }
+
       pc.ontrack = (event) => {
-        const stream = event.streams[0] ?? new MediaStream([event.track])
-        publishStream(peerKey, stream)
-        publishStatus(peerKey, 'connected')
+        if (disposed) return
+        if (!bundle.remoteStream.getTracks().some((track) => track.id === event.track.id)) {
+          bundle.remoteStream.addTrack(event.track)
+        }
+        publishStream(peerKey, bundle.remoteStream)
+        if (
+          pc.connectionState === 'connected' ||
+          pc.iceConnectionState === 'connected' ||
+          pc.iceConnectionState === 'completed'
+        ) {
+          publishStatus(peerKey, 'connected')
+        }
       }
+
       pc.onconnectionstatechange = () => {
         const state = pc.connectionState
         if (state === 'connected') {
+          bundle.retryCount = 0
+          clearRetry(bundle)
           publishStatus(peerKey, 'connected')
         } else if (state === 'connecting' || state === 'new') {
           publishStatus(peerKey, 'connecting')
         } else if (state === 'failed') {
-          publishStatus(peerKey, 'failed')
-          if (bundle.polite) void sendOffer(bundle, peerKey)
-        } else if (state === 'disconnected' || state === 'closed') {
-          publishStream(peerKey, null)
+          handleFailure(bundle, peerKey)
+        } else if (state === 'disconnected') {
+          // Jangan hapus stream: koneksi sering pulih sendiri dan flicker dicegah.
           publishStatus(peerKey, 'connecting')
         }
       }
 
-      if (bundle.polite) void sendOffer(bundle, peerKey)
+      pc.oniceconnectionstatechange = () => {
+        const state = pc.iceConnectionState
+        if (state === 'connected' || state === 'completed') {
+          bundle.retryCount = 0
+          clearRetry(bundle)
+          publishStatus(peerKey, 'connected')
+        } else if (state === 'failed') {
+          handleFailure(bundle, peerKey)
+        } else if (state === 'disconnected') {
+          publishStatus(peerKey, 'connecting')
+        }
+      }
+
+      if (bundle.initiator) {
+        enqueue(bundle, () => makeOffer(bundle, peerKey, false))
+      }
       return bundle
     }
 
     const destroyPeer = (peerKey: string) => {
       const bundle = peers.get(peerKey)
       if (!bundle) return
-      bundle.pc.close()
+      clearRetry(bundle)
       peers.delete(peerKey)
+      bundle.pc.onicecandidate = null
+      bundle.pc.ontrack = null
+      bundle.pc.onconnectionstatechange = null
+      bundle.pc.oniceconnectionstatechange = null
+      bundle.pc.close()
       publishStream(peerKey, null)
-      setPeerStatuses((current) => {
-        if (!current.has(peerKey)) return current
-        const next = new Map(current)
-        next.delete(peerKey)
-        return next
-      })
+      if (!disposed) {
+        setPeerStatuses((current) => {
+          if (!current.has(peerKey)) return current
+          const next = new Map(current)
+          next.delete(peerKey)
+          return next
+        })
+      }
     }
 
     const reconcile = (keys: string[]) => {
-      const desired = new Set(keys.filter((key) => key && key !== selfKey))
+      if (disposed || !iceReady) return
+      const desired = new Set(keys.filter((key) => key && key !== ownKey))
       for (const key of [...peers.keys()]) {
         if (!desired.has(key)) destroyPeer(key)
       }
@@ -272,39 +374,85 @@ export function useRoomPeerVideo({
       }
     }
 
-    const unsubscribe = subscribeRtcRef.current((msg) => {
-      const from = msg.payload.from
-      if (from === selfKey) return
-      const bundle = peers.get(from)
-      if (!bundle) {
-        if (msg.type === 'rtc.offer') {
-          void handleSignal(createPeer(from), from, msg)
-        }
-        return
-      }
-      void handleSignal(bundle, from, msg)
-    })
+    const flushBufferedSignals = () => {
+      if (disposed || !iceReady) return
+      const queued = pendingSignals.splice(0)
+      for (const msg of queued) handleRemoteSignal(msg)
+    }
 
+    const finishIce = (servers: IceServerEntry[]) => {
+      if (iceReady || disposed) return
+      iceReady = true
+      iceServers = servers
+      if (turnTimer !== null) {
+        window.clearTimeout(turnTimer)
+        turnTimer = null
+      }
+      reconcile(peerKeysRef.current)
+      flushBufferedSignals()
+    }
+
+    const unsubscribe = subscribeRtcRef.current(handleRemoteSignal)
     reconcileRef.current = reconcile
     syncTracksRef.current = () => {
-      for (const bundle of peers.values()) syncTrack(bundle)
+      for (const bundle of peers.values()) void syncTrack(bundle)
     }
-    reconcile(peerKeysRef.current)
+
+    if (!roomCode) {
+      finishIce(DEFAULT_ICE_SERVERS)
+    } else {
+      turnTimer = window.setTimeout(() => {
+        turnTimer = null
+        controller.abort()
+        finishIce(DEFAULT_ICE_SERVERS)
+      }, TURN_TIMEOUT_MS)
+      void (async () => {
+        let servers: IceServerEntry[] = DEFAULT_ICE_SERVERS
+        try {
+          const res = await fetch(`/api/rooms/${encodeURIComponent(roomCode)}/turn`, {
+            signal: controller.signal,
+          })
+          if (res.ok) {
+            const json = await res.json()
+            const list = json?.iceServers
+            if (Array.isArray(list) && list.length > 0) {
+              servers = list as IceServerEntry[]
+            }
+          }
+        } catch {
+          // Timeout atau fetch gagal: pakai STUN default.
+        }
+        finishIce(servers)
+      })()
+    }
 
     return () => {
+      disposed = true
       unsubscribe()
-      for (const bundle of peers.values()) bundle.pc.close()
+      if (turnTimer !== null) {
+        window.clearTimeout(turnTimer)
+        turnTimer = null
+      }
+      controller.abort()
+      for (const bundle of peers.values()) {
+        clearRetry(bundle)
+        bundle.pc.onicecandidate = null
+        bundle.pc.ontrack = null
+        bundle.pc.onconnectionstatechange = null
+        bundle.pc.oniceconnectionstatechange = null
+        bundle.pc.close()
+      }
       peers.clear()
       reconcileRef.current = null
       syncTracksRef.current = null
       setRemoteStreams(new Map())
       setPeerStatuses(new Map())
     }
-  }, [enabled, selfKey, iceServers])
+  }, [enabled, selfKey, roomCode])
 
   useEffect(() => {
     reconcileRef.current?.(peerKeysRef.current)
-  }, [peerKeySignature, enabled, selfKey, iceServers])
+  }, [peerKeySignature, enabled, selfKey, roomCode])
 
   useEffect(() => {
     syncTracksRef.current?.()

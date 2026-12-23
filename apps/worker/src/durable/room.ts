@@ -361,6 +361,11 @@ export class RoomDO extends DurableObject<Env> {
         }
         return Response.json({ ok: true })
       }
+      if (url.pathname === '/internal/remote-shutter' && request.method === 'POST') {
+        const active = Boolean(this.getSessionRow())
+        if (active) this.broadcast('remote.shutter', {})
+        return Response.json({ ok: true, active })
+      }
       if (url.pathname === '/ws' || url.pathname.endsWith('/ws')) {
         return await this.handleWebSocket(request)
       }

@@ -77,3 +77,44 @@ export function playChime(enabled: boolean): void {
     // abaikan
   }
 }
+
+/** Ucapkan teks hitung mundur dengan suara browser (Bahasa Indonesia bila tersedia). */
+export function speakText(enabled: boolean, text: string): void {
+  if (!enabled) return
+  if (typeof window === 'undefined' || typeof window.speechSynthesis === 'undefined') return
+  try {
+    const synth = window.speechSynthesis
+    if (typeof SpeechSynthesisUtterance === 'undefined') return
+    synth.cancel()
+    const utterance = new SpeechSynthesisUtterance(text)
+    utterance.lang = 'id-ID'
+    utterance.rate = 1.12
+    utterance.pitch = 1.08
+    utterance.volume = 1
+    const voices = synth.getVoices()
+    const indonesian =
+      voices.find((voice) => voice.lang.toLowerCase().startsWith('id')) ??
+      voices.find((voice) => voice.lang.toLowerCase().startsWith('ms'))
+    if (indonesian) utterance.voice = indonesian
+    synth.speak(utterance)
+  } catch {
+    // Suara opsional; abaikan bila diblokir browser.
+  }
+}
+
+export function speakCountdownNumber(enabled: boolean, value: number): void {
+  speakText(enabled, String(value))
+}
+
+export function speakSenyum(enabled: boolean): void {
+  speakText(enabled, 'Senyum!')
+}
+
+export function stopSpeech(): void {
+  if (typeof window === 'undefined' || typeof window.speechSynthesis === 'undefined') return
+  try {
+    window.speechSynthesis.cancel()
+  } catch {
+    // abaikan
+  }
+}

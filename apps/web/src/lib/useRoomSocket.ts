@@ -89,11 +89,19 @@ export function useRoomSocket(code: string | null, token: string | null) {
   const completeRef = useRef<CompletedSessionState | null>(null)
   const offsetRef = useRef(0)
   const rtcListenersRef = useRef<Set<(msg: RtcSignalMessage) => void>>(new Set())
+  const shutterListenersRef = useRef<Set<() => void>>(new Set())
 
   const subscribeRtc = useCallback((listener: (msg: RtcSignalMessage) => void) => {
     rtcListenersRef.current.add(listener)
     return () => {
       rtcListenersRef.current.delete(listener)
+    }
+  }, [])
+
+  const subscribeShutter = useCallback((listener: () => void) => {
+    shutterListenersRef.current.add(listener)
+    return () => {
+      shutterListenersRef.current.delete(listener)
     }
   }, [])
 
@@ -321,6 +329,10 @@ export function useRoomSocket(code: string | null, token: string | null) {
           for (const listener of rtcListenersRef.current) listener(message)
           break
         }
+        case 'remote.shutter': {
+          for (const listener of shutterListenersRef.current) listener()
+          break
+        }
         case 'error':
           setError(message.payload.message)
           break
@@ -440,5 +452,6 @@ export function useRoomSocket(code: string | null, token: string | null) {
     sessionNotice,
     clearSessionNotice,
     subscribeRtc,
+    subscribeShutter,
   }
 }

@@ -27,7 +27,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { QrCode } from '@/components/QrCode'
 import { SelectField } from '@/components/Field'
 import { Card, PageHeader } from '@/components/Section'
-import { DualCameraStage } from '@/components/room/DualCameraStage'
+import { CameraStage, type StagePeer } from '@/components/room/CameraStage'
 import { RoomBooth } from '@/components/room/RoomBooth'
 import { RoomResults } from '@/components/room/RoomResults'
 import {
@@ -42,9 +42,10 @@ import {
 } from '@/lib/editor/catalog'
 import { cn } from '@/lib/cn'
 import { COMPOSITION_META } from '@/lib/room/composition'
-import { roomShareUrl } from '@/lib/roomCode'
+import { remoteShutterUrl, roomShareUrl } from '@/lib/roomCode'
+import { EVENT_KIND_OPTIONS, eventKindLabel, formatEventDate, resolveEventTitle } from '@/lib/event'
 import { usePageTitle } from '@/lib/usePageTitle'
-import { useRoomPeerVideo, type PeerVideoStatus } from '@/lib/useRoomPeerVideo'
+import { useRoomPeerVideo } from '@/lib/useRoomPeerVideo'
 import { useRoomSocket, type RoomConnectionStatus } from '@/lib/useRoomSocket'
 import { useCamera, type CameraController } from '@/lib/useCamera'
 import { useRoomSession, useRoomSessions } from '@/stores/roomSessions'
@@ -87,22 +88,20 @@ function LobbyCameraCheck({
   localVideoRef,
   camera,
   selfName,
-  partner,
+  peers,
   mirror,
   filterCssValue,
-  remoteStream,
-  peerStatus,
+  brightness,
 }: {
   className?: string
   stepLabel: string
   localVideoRef: RefObject<HTMLVideoElement | null>
   camera: CameraController
   selfName: string
-  partner: Participant | null
+  peers: StagePeer[]
   mirror: boolean
   filterCssValue?: string
-  remoteStream: MediaStream | null
-  peerStatus: PeerVideoStatus
+  brightness?: number
 }) {
   const live = camera.status === 'live'
 
@@ -113,14 +112,14 @@ function LobbyCameraCheck({
       </p>
       <div className="mt-1 mb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight text-ink">Pratinjau kamera berdua</h2>
+          <h2 className="text-lg font-semibold tracking-tight text-ink">Pratinjau kamera</h2>
           <p className="mt-0.5 text-[13px] text-ink-soft">
             Begitu temanmu bergabung, kalian bisa langsung saling melihat secara real-time di sini.
           </p>
         </div>
       </div>
 
-      <DualCameraStage
+      <CameraStage
         localVideoRef={localVideoRef}
         localStream={camera.stream}
         cameraStatus={camera.status}
@@ -128,11 +127,9 @@ function LobbyCameraCheck({
         onStartCamera={() => void camera.start()}
         mirror={mirror}
         filterCssValue={filterCssValue}
+        brightness={brightness}
         selfLabel={selfName}
-        partnerName={partner?.displayName ?? null}
-        partnerOnline={Boolean(partner?.online)}
-        remoteStream={remoteStream}
-        peerStatus={peerStatus}
+        peers={peers}
       />
 
       {live && camera.devices.length > 1 ? (
@@ -174,6 +171,7 @@ export function RoomLobby() {
     sessionNotice,
     clearSessionNotice,
     subscribeRtc,
+    subscribeShutter,
   } = useRoomSocket(entry ? code : null, entry?.participantToken ?? null)
 
   const [copied, setCopied] = useState(false)
@@ -322,10 +320,11 @@ export function RoomLobby() {
   const selfReady = pendingReady ?? self?.ready ?? false
   const isHost = self?.role === 'host'
   const participants = snapshot?.participants ?? []
-  const partner =
-    participants.find((participant) => participant.key !== self?.key && participant.online) ??
-    participants.find((participant) => participant.key !== self?.key) ??
-    null
+  const otherParticipants = participants
+    .filter((participant) => participant.key !== self?.key)
+    .slice()
+    .sort((a, b) => Number(b.online) - Number(a.online))
+  const onlinePeers = otherParticipants.filter((participant) => participant.online)
   const onlineParticipants = participants.filter((participant) => participant.online)
   const onlineCount = onlineParticipants.length
   const allReady =
@@ -350,16 +349,22 @@ export function RoomLobby() {
     }
   }, [cameraNeeded, camera.status, startCamera, stopCamera])
 
-  const { remoteStream, peerStatus } = useRoomPeerVideo({
+  const { remoteStreams, peerStatuses } = useRoomPeerVideo({
     enabled: cameraNeeded && Boolean(self?.key),
     roomCode: code,
     selfKey: self?.key ?? null,
-    partnerKey: partner?.key ?? null,
-    partnerOnline: Boolean(partner?.online),
+    peerKeys: onlinePeers.map((participant) => participant.key),
     localStream: camera.stream,
     send,
     subscribeRtc,
   })
+  const stagePeers: StagePeer[] = otherParticipants.map((participant) => ({
+    key: participant.key,
+    name: participant.displayName,
+    online: participant.online,
+    stream: remoteStreams.get(participant.key) ?? null,
+    status: peerStatuses.get(participant.key) ?? 'idle',
+  }))
   const shareUrl = roomShareUrl(code, entry?.shareUrl)
   const waText = `Ayo foto bareng di BarengBooth. Buka ${shareUrl} atau masukkan kode room ${code}.`
   const waHref = `https://wa.me/?text=${encodeURIComponent(waText)}`
@@ -432,8 +437,9 @@ export function RoomLobby() {
         isHost={isHost}
         localVideoRef={localVideoRef}
         camera={camera}
-        remoteStream={remoteStream}
-        peerStatus={peerStatus}
+        remoteStreams={remoteStreams}
+        peerStatuses={peerStatuses}
+        subscribeShutter={subscribeShutter}
         onCancelSession={() => {
           const sent = send('session.cancel', {})
           if (!sent) {
@@ -510,7 +516,7 @@ export function RoomLobby() {
       <PageHeader
         compact
         eyebrow={`Room ${code}`}
-        title={snapshot?.room.name ?? 'Bilik foto berdua'}
+        title={snapshot?.room.name ?? 'Bilik foto grup'}
         description={
           snapshot
             ? `${onlineCount} dari ${snapshot.room.maxParticipants} peserta online`
@@ -590,7 +596,7 @@ export function RoomLobby() {
               <div className="mt-1 flex items-center justify-between gap-4">
                 <h2 className="text-lg font-semibold tracking-tight text-ink">Peserta</h2>
                 <span className="text-[12px] text-ink-soft">
-                  {onlineCount} dari {snapshot?.room.maxParticipants ?? 2} kursi terisi
+                  {onlineCount} dari {snapshot?.room.maxParticipants ?? LIMITS.ROOM_MAX_PARTICIPANTS} kursi terisi
                 </span>
               </div>
 
@@ -669,28 +675,27 @@ export function RoomLobby() {
                 </ul>
               )}
 
-              {participants.length < (snapshot?.room.maxParticipants ?? 2) ? (
+              {participants.length < (snapshot?.room.maxParticipants ?? LIMITS.ROOM_MAX_PARTICIPANTS) ? (
                 <div className="mt-4 rounded-sm border border-dashed border-line bg-paper-deep/30 px-3.5 py-3 text-[13px] leading-relaxed text-ink-soft">
                   Masih ada kursi kosong. Bagikan kode{' '}
                   <span className="font-semibold tracking-[0.16em] text-ink">{code}</span>, lalu
-                  tunggu pasanganmu muncul di daftar ini.
+                  tunggu temanmu muncul di daftar ini.
                 </div>
               ) : null}
             </Card>
 
             <LobbyCameraCheck
               className="order-1 lg:order-1"
-              stepLabel={`${isHost ? 'Langkah 1' : 'Langkah 1'} · Pratinjau kamera berdua`}
+              stepLabel="Langkah 1 · Pratinjau kamera"
               localVideoRef={localVideoRef}
               camera={camera}
               selfName={self?.displayName ?? 'Kamu'}
-              partner={partner}
+              peers={stagePeers}
               mirror={config?.mirror ?? true}
               filterCssValue={
                 config && config.filterId !== 'original' ? filterCss(config.filterId) : undefined
               }
-              remoteStream={remoteStream}
-              peerStatus={peerStatus}
+              brightness={config?.brightness ?? 100}
             />
 
             <Card className={`${isHost ? 'order-4' : 'order-2'} lg:order-2`}>
@@ -718,7 +723,7 @@ export function RoomLobby() {
                     ? 'siap dimulai'
                     : onlineCount >= 2
                       ? 'menunggu semua siap'
-                      : 'menunggu pasangan'}
+                      : 'menunggu teman'}
                 </span>
               </div>
 
@@ -742,13 +747,13 @@ export function RoomLobby() {
                 {selfReady
                   ? isHost
                     ? onlineCount < 2
-                      ? 'Kamu sudah siap. Tunggu pasanganmu bergabung, lalu mulai sesi.'
+                      ? 'Kamu sudah siap. Tunggu temanmu bergabung, lalu mulai sesi.'
                       : allReady
                         ? 'Semua peserta sudah siap. Klik mulai sesi untuk menjalankan hitung mundur serempak.'
                         : 'Kamu sudah siap. Kamu bisa menunggu yang lain siap atau tetap mulai lebih awal.'
                     : 'Kamu sudah siap. Tunggu host memulai sesi; halaman akan berpindah otomatis ke kamera.'
                   : isHost
-                    ? 'Tandai siap setelah kamera menyala, lalu mulai sesi saat pasanganmu sudah masuk.'
+                    ? 'Tandai siap setelah kamera menyala, lalu mulai sesi saat temanmu sudah masuk.'
                     : 'Tandai siap setelah kamera menyala. Host yang akan menekan tombol mulai.'}
               </p>
 
@@ -828,6 +833,20 @@ export function RoomLobby() {
                       {config.mirror ? 'Aktif' : 'Mati'}
                     </dd>
                   </div>
+                  {config.eventKind && config.eventKind !== 'none' ? (
+                    <div className="col-span-2 sm:col-span-3">
+                      <dt className="text-[11px] uppercase tracking-[0.14em] text-ink-soft">
+                        Event
+                      </dt>
+                      <dd className="mt-1 font-semibold text-ink">
+                        {resolveEventTitle(config.eventKind, config.eventTitle) ||
+                          eventKindLabel(config.eventKind)}
+                        {formatEventDate(config.eventDate)
+                          ? ` · ${formatEventDate(config.eventDate)}`
+                          : ''}
+                      </dd>
+                    </div>
+                  ) : null}
                 </dl>
               ) : (
                 <p className="mt-4 text-[13px] text-ink-soft" role="status">
@@ -893,7 +912,7 @@ export function RoomLobby() {
               </div>
               <p className="mt-3 text-[13px] leading-relaxed text-ink-soft">
                 {isHost
-                  ? 'Kirim kode atau tautan ini ke pasanganmu. Dia cukup membuka tautannya, menulis nama panggilan, lalu klik siap.'
+                  ? 'Kirim kode atau tautan ini ke teman-temanmu. Mereka cukup membuka tautannya, menulis nama panggilan, lalu klik siap.'
                   : 'Kamu sudah terhubung ke room ini lewat kode di atas. Tunggu host memulai sesi saat semua peserta sudah siap.'}
               </p>
               {copyError ? (
@@ -1047,6 +1066,85 @@ export function RoomLobby() {
                       </span>
                     </span>
                   </label>
+                  <label className="col-span-2 flex min-h-11 items-center gap-2.5 text-[13px] text-ink">
+                    <input
+                      type="checkbox"
+                      checked={config.flash !== false}
+                      disabled={dimmed}
+                      onChange={(event) => updateConfig({ flash: event.target.checked })}
+                      className="h-5 w-5 rounded-[4px] border-line accent-coral"
+                    />
+                    <span>
+                      Efek kilat layar
+                      <span className="block text-[12px] text-ink-soft">
+                        Kilat putih singkat di layar saat rana ditekan.
+                      </span>
+                    </span>
+                  </label>
+                  <div className="col-span-2">
+                    <label className="flex flex-col gap-2 text-[13px] text-ink">
+                      <span className="flex items-center justify-between gap-3">
+                        <span className="font-medium">Kecerahan kamera</span>
+                        <span className="text-[12px] font-semibold text-ink-soft">
+                          {config.brightness ?? 100}%
+                        </span>
+                      </span>
+                      <input
+                        type="range"
+                        min={50}
+                        max={150}
+                        step={5}
+                        value={config.brightness ?? 100}
+                        disabled={dimmed}
+                        onChange={(event) =>
+                          updateConfig({ brightness: Number(event.target.value) })
+                        }
+                        className="h-2 w-full cursor-pointer accent-coral disabled:cursor-not-allowed"
+                        aria-label="Kecerahan kamera"
+                      />
+                    </label>
+                  </div>
+                  <div className="col-span-2 border-t border-dashed border-line pt-4">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-coral-deep">
+                      Mode event
+                    </p>
+                    <p className="mt-1 text-[12px] leading-relaxed text-ink-soft">
+                      Judul dan tanggal tampil di halaman hasil, editor, dan cetakan 4R.
+                    </p>
+                  </div>
+                  <SelectField
+                    label="Jenis event"
+                    value={config.eventKind ?? 'none'}
+                    disabled={dimmed}
+                    options={EVENT_KIND_OPTIONS}
+                    onChange={(value) =>
+                      updateConfig({ eventKind: value as NonNullable<RoomConfigUpdate['eventKind']> })
+                    }
+                  />
+                  <label className="flex flex-col gap-1.5 text-[13px] text-ink">
+                    <span className="font-medium">Tanggal event</span>
+                    <input
+                      type="date"
+                      value={config.eventDate ?? ''}
+                      disabled={dimmed}
+                      onChange={(event) => updateConfig({ eventDate: event.target.value })}
+                      className="h-11 w-full rounded-sm border border-field bg-surface px-3 text-sm text-ink focus:border-ink/50 focus:outline-none disabled:opacity-60"
+                    />
+                  </label>
+                  <label className="col-span-2 flex flex-col gap-1.5 text-[13px] text-ink">
+                    <span className="font-medium">Judul event</span>
+                    <input
+                      type="text"
+                      maxLength={60}
+                      value={config.eventTitle ?? ''}
+                      disabled={dimmed}
+                      placeholder={
+                        resolveEventTitle(config.eventKind, '') || 'Opsional, mis. Pernikahan Rani & Dimas'
+                      }
+                      onChange={(event) => updateConfig({ eventTitle: event.target.value })}
+                      className="h-11 w-full rounded-sm border border-field bg-surface px-3 text-sm text-ink placeholder:text-ink-soft/70 focus:border-ink/50 focus:outline-none disabled:opacity-60"
+                    />
+                  </label>
                   <p className="col-span-2 text-[12px] leading-relaxed text-ink-soft">
                     {isHost
                       ? 'Perubahan langsung tersiar ke peserta lain.'
@@ -1062,26 +1160,47 @@ export function RoomLobby() {
 
             {isHost ? (
               <div className="order-6 rounded-lg border border-coral/30 bg-coral-soft/25 p-5 lg:order-3">
-                <h2 className="text-[15px] font-semibold text-coral-deep">Zona host</h2>
+                <h2 className="text-[15px] font-semibold text-coral-deep">Remote shutter</h2>
                 <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">
-                  Menutup room akan mengakhiri sesi untuk semua peserta. Kode tidak bisa dipakai
-                  lagi.
+                  Scan QR ini dari HP untuk memicu rana saat sesi berjalan. Tautan ini memuat token
+                  host, jadi jangan dibagikan ke peserta lain.
                 </p>
-                <Button
-                  variant="danger"
-                  size="sm"
-                  className="mt-3"
-                  onClick={() => {
-                    const sent = send('room.end', {})
-                    if (!sent) setLocalError('Koneksi room terputus. Coba lagi sebentar.')
-                  }}
-                >
-                  Akhiri room
-                </Button>
-                <p className="mt-2 text-[12px] leading-relaxed text-ink-soft">
-                  Klik sekali untuk menutup. Peserta akan langsung melihat pemberitahuan room
-                  selesai.
-                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-3">
+                  <QrCode
+                    value={remoteShutterUrl(code, entry.participantToken)}
+                    size={104}
+                    label="QR remote shutter"
+                    caption="Scan untuk remote"
+                  />
+                  <Link
+                    to={`/remote/${code}?t=${encodeURIComponent(entry.participantToken)}`}
+                    className={buttonStyles('secondary', 'sm')}
+                  >
+                    Buka di HP ini
+                  </Link>
+                </div>
+                <div className="mt-5 border-t border-coral/20 pt-4">
+                  <h2 className="text-[15px] font-semibold text-coral-deep">Zona host</h2>
+                  <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">
+                    Menutup room akan mengakhiri sesi untuk semua peserta. Kode tidak bisa dipakai
+                    lagi.
+                  </p>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    className="mt-3"
+                    onClick={() => {
+                      const sent = send('room.end', {})
+                      if (!sent) setLocalError('Koneksi room terputus. Coba lagi sebentar.')
+                    }}
+                  >
+                    Akhiri room
+                  </Button>
+                  <p className="mt-2 text-[12px] leading-relaxed text-ink-soft">
+                    Klik sekali untuk menutup. Peserta akan langsung melihat pemberitahuan room
+                    selesai.
+                  </p>
+                </div>
               </div>
             ) : null}
           </aside>
@@ -1093,7 +1212,7 @@ export function RoomLobby() {
               <div className="flex items-center justify-between gap-3 text-[12px] text-ink-soft">
                 <span className="truncate font-medium text-ink">
                   {onlineCount < 2
-                    ? 'Tunggu pasangan bergabung'
+                    ? 'Tunggu teman bergabung'
                     : allReady
                       ? 'Semua peserta siap'
                       : selfReady

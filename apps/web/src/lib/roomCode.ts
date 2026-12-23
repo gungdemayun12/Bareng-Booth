@@ -19,3 +19,10 @@ export function roomShareUrl(code: string, fallback?: string): string {
   if (typeof window === 'undefined') return `/ruang/${code}`
   return `${window.location.origin}/ruang/${code}`
 }
+
+/** Tautan remote shutter untuk HP host (memuat token peserta host di query). */
+export function remoteShutterUrl(code: string, token: string): string {
+  const path = `/remote/${encodeURIComponent(code)}?t=${encodeURIComponent(token)}`
+  if (typeof window === 'undefined') return path
+  return `${window.location.origin}${path}`
+}

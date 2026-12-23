@@ -246,6 +246,20 @@ export function createRoomInvite(
   })
 }
 
+/** Picu rana dari halaman remote shutter memakai token host. */
+export function triggerRemoteShutter(
+  code: string,
+  token: string,
+): Promise<{ triggered: boolean }> {
+  return request<{ triggered: boolean }>(
+    `/api/rooms/${encodeURIComponent(code)}/remote-shutter`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    },
+  )
+}
+
 // ---------------------------------------------------------------------------
 // Halaman berbagi publik (/api/share/:slug)
 // ---------------------------------------------------------------------------

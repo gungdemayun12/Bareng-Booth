@@ -32,9 +32,16 @@ export function ExportDialog({
   roomCode,
 }: ExportDialogProps) {
   const hasLivePhoto = Boolean(liveClips?.some((clip) => (clip?.length ?? 0) > 1))
-  const OUTPUTS: ExportOutput[] = hasLivePhoto
-    ? ['framed', 'print4r', 'live', 'plain', 'raw', 'zip']
-    : ['framed', 'print4r', 'plain', 'raw', 'zip']
+  const OUTPUTS: ExportOutput[] = [
+    'framed',
+    'print4r',
+    'gif',
+    'boomerang',
+    ...(hasLivePhoto ? (['live'] as ExportOutput[]) : []),
+    'plain',
+    'raw',
+    'zip',
+  ]
   const [output, setOutput] = useState<ExportOutput>('framed')
   const [format, setFormat] = useState<ExportFormat>('png')
   const [quality, setQuality] = useState(92)
@@ -315,7 +322,9 @@ export function ExportDialog({
             <div className="rounded-md border border-line bg-paper px-3 py-2.5 text-xs leading-relaxed text-ink-soft">
               {output === 'raw'
                 ? `${photoCount} file JPEG asli akan diunduh. Browser mungkin meminta izin unduhan ganda.`
-                : 'Paket ZIP selalu memakai PNG untuk hasil grid dan hiasan.'}
+                : output === 'gif' || output === 'boomerang'
+                  ? 'GIF animasi selalu berekstensi .gif dan diputar berulang tanpa suara.'
+                  : 'Paket ZIP selalu memakai PNG untuk hasil grid dan hiasan.'}
             </div>
           )}
 
@@ -385,8 +394,8 @@ export function ExportDialog({
 
         {activeBackdrop ? (
           <p className="mt-4 rounded-md border border-line bg-paper px-3.5 py-2.5 text-xs leading-relaxed text-ink-soft">
-            Latar pas foto {activeBackdrop.name} ikut diterapkan ke Grid polos, Hasil hiasan, dan
-            Paket ZIP. Foto mentah tetap memakai file asli.
+            Latar pas foto {activeBackdrop.name} ikut diterapkan ke Grid polos, Hasil hiasan, GIF,
+            Boomerang, dan Paket ZIP. Foto mentah tetap memakai file asli.
           </p>
         ) : null}
 

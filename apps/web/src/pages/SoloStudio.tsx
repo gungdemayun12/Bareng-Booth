@@ -21,7 +21,9 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { SelectField } from '@/components/Field'
 import { Editor } from '@/components/editor/Editor'
 import { cn } from '@/lib/cn'
-import { playChime, playShutter, playTick } from '@/lib/audio'
+import { playChime, playShutter, playTick, speakCountdownNumber, speakSenyum, stopSpeech } from '@/lib/audio'
+import { EVENT_KIND_OPTIONS, eventKindLabel, formatEventDate, resolveEventTitle } from '@/lib/event'
+import { poseForShot } from '@/lib/pose'
 import { captureVideoFrame, loadImage } from '@/lib/image'
 import { createInitialDoc } from '@/lib/editor/defaults'
 import { clearEditorState } from '@/lib/editor/storage'
@@ -259,6 +261,7 @@ export function SoloStudio() {
     return () => {
       cancelRef.current = true
       runIdRef.current += 1
+      stopSpeech()
     }
   }, [])
 
@@ -268,6 +271,7 @@ export function SoloStudio() {
       runIdRef.current = runId
       const cfg = configRef.current
       const layoutCells = getLayoutById(cfg.layoutId).cells
+      const captureFilter = cfg.filterId !== 'original' ? filterCss(cfg.filterId) : undefined
       cancelRef.current = false
       setCapturing(true)
       setSoloError(null)
@@ -293,6 +297,7 @@ export function SoloStudio() {
             if (cancelRef.current || runId !== runIdRef.current) return
             setCountdown(tick)
             playTick(cfg.sound)
+            speakCountdownNumber(cfg.sound, tick)
             // Rekam diam-diam frame Live Photo di detik-detik terakhir sebelum shutter
             if (tick <= 2) {
               for (let sub = 0; sub < 4; sub += 1) {
@@ -303,6 +308,8 @@ export function SoloStudio() {
                     maxEdge: 480,
                     mirror: cfg.mirror,
                     quality: 0.72,
+                    brightness: cfg.brightness,
+                    filter: captureFilter,
                   })
                   if (snap) motionFrames.push(snap)
                 }
@@ -315,14 +322,19 @@ export function SoloStudio() {
           if (cancelRef.current || runId !== runIdRef.current) return
           setCountdown(0)
           playShutter(cfg.sound)
-          setFlash(true)
-          window.setTimeout(() => setFlash(false), 140)
+          speakSenyum(cfg.sound)
+          if (cfg.flash) {
+            setFlash(true)
+            window.setTimeout(() => setFlash(false), 140)
+          }
           const video = videoRef.current
           const frame = video
             ? captureVideoFrame(video, {
                 maxEdge: LIMITS.CAPTURE_MAX_EDGE,
                 mirror: cfg.mirror,
                 quality: LIMITS.SHOT_JPEG_QUALITY,
+                brightness: cfg.brightness,
+                filter: captureFilter,
               })
             : null
           if (!frame) {
@@ -337,6 +349,8 @@ export function SoloStudio() {
             maxEdge: 480,
             mirror: cfg.mirror,
             quality: 0.72,
+            brightness: cfg.brightness,
+            filter: captureFilter,
           })
           if (finalSnap) motionFrames.push(finalSnap)
           results[index] = frame
@@ -540,9 +554,21 @@ export function SoloStudio() {
         layoutId: config.layoutId,
         templateId: presetTemplateId,
         filterId: config.filterId,
-        dynamic: { names: 'Kamu', title: 'foto solo', room: '' },
+        dynamic: {
+          names: 'Kamu',
+          title: resolveEventTitle(config.eventKind, config.eventTitle) || 'foto solo',
+          date: formatEventDate(config.eventDate),
+          room: '',
+        },
       }),
-    [config.layoutId, config.filterId, presetTemplateId],
+    [
+      config.layoutId,
+      config.filterId,
+      config.eventKind,
+      config.eventTitle,
+      config.eventDate,
+      presetTemplateId,
+    ],
   )
 
   if (stage === 'editor') {
@@ -575,6 +601,7 @@ export function SoloStudio() {
   const filledCount = shots.filter(Boolean).length
   const allFilled = filledCount === cells && cells > 0
   const missingCount = cells - filledCount
+  const currentPose = poseForShot('solo', Math.max(0, captureIndex - 1))
 
   return (
     <>
@@ -631,7 +658,12 @@ export function SoloStudio() {
                     className="flex flex-col rounded-lg border border-line bg-surface p-3 shadow-sticker"
                   >
                     <div className="flex items-center justify-between gap-2 px-1 pb-2">
-                      <h2 className="text-[13px] font-semibold text-ink">Jepretan {index + 1}</h2>
+                      <h2 className="text-[13px] font-semibold text-ink">
+                        Jepretan {index + 1}
+                        <span className="ml-1.5 text-[11px] font-medium text-ink-soft">
+                          {poseForShot('solo', index).emoji} {poseForShot('solo', index).title}
+                        </span>
+                      </h2>
                       {shot ? (
                         <span className="inline-flex items-center gap-1 text-[11px] font-medium text-mint-deep">
                           <Check size={13} strokeWidth={1.5} aria-hidden="true" />
@@ -784,11 +816,15 @@ export function SoloStudio() {
                       playsInline
                       muted
                       aria-label="Pratinjau kamera"
-                      style={
-                        config.filterId !== 'original'
-                          ? { filter: filterCss(config.filterId) }
-                          : undefined
-                      }
+                      style={{
+                        filter:
+                          [
+                            config.filterId !== 'original' ? filterCss(config.filterId) : '',
+                            config.brightness !== 100 ? `brightness(${config.brightness}%)` : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' ') || undefined,
+                      }}
                       className={cn(
                         'h-full w-full object-cover transition-opacity duration-200 motion-reduce:transition-none',
                         config.mirror && 'scale-x-[-1]',
@@ -808,8 +844,16 @@ export function SoloStudio() {
                       <div
                         role="status"
                         aria-live="assertive"
-                        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-[#1f1b2d]/55 px-4 text-center text-[#fff8f0]"
+                        className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#1f1b2d]/55 px-4 text-center text-[#fff8f0]"
                       >
+                        <span className="flex max-w-[92%] items-center gap-2 rounded-full bg-[#1f1b2d]/65 px-3.5 py-1.5 text-[12px] font-semibold text-[#fff8f0]">
+                          <span aria-hidden="true" className="text-base leading-none">
+                            {currentPose.emoji}
+                          </span>
+                          <span>
+                            Pose {captureIndex}: {currentPose.title}
+                          </span>
+                        </span>
                         {countdown !== null ? (
                           <>
                             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#fff8f0]/85">
@@ -920,7 +964,7 @@ export function SoloStudio() {
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="text-[13px] text-ink-soft" role="status" aria-live="polite">
                             {countdown !== null
-                              ? `Bersiap, jepretan ${captureIndex} dari ${cells} dalam ${countdown === 0 ? 'sekarang' : `${countdown} detik`}.`
+                              ? `Bersiap, jepretan ${captureIndex} dari ${cells} dalam ${countdown === 0 ? 'sekarang' : `${countdown} detik`} · ${currentPose.emoji} ${currentPose.title}.`
                               : breakCount !== null
                                 ? `Jeda ${breakCount} detik sebelum jepretan berikutnya.`
                                 : `Menyiapkan jepretan ${captureIndex} dari ${cells}.`}
@@ -1135,6 +1179,32 @@ export function SoloStudio() {
                         hint="Filter bisa diganti kapan saja di editor."
                       />
                     </div>
+                    <div className="sm:col-span-2">
+                      <label className="flex flex-col gap-2 text-[13px] text-ink">
+                        <span className="flex items-center justify-between gap-3">
+                          <span className="font-medium">Kecerahan kamera</span>
+                          <span className="text-[12px] font-semibold text-ink-soft">
+                            {config.brightness}%
+                          </span>
+                        </span>
+                        <input
+                          type="range"
+                          min={50}
+                          max={150}
+                          step={5}
+                          value={config.brightness}
+                          disabled={isCapturing}
+                          onChange={(event) =>
+                            setConfig((prev) => ({
+                              ...prev,
+                              brightness: Number(event.target.value),
+                            }))
+                          }
+                          className="h-2 w-full cursor-pointer accent-coral disabled:cursor-not-allowed"
+                          aria-label="Kecerahan kamera"
+                        />
+                      </label>
+                    </div>
                   </div>
                   <div className="mt-4 flex flex-col gap-2.5">
                     <label
@@ -1189,10 +1259,90 @@ export function SoloStudio() {
                       <span>
                         Suara hitung mundur
                         <span className="block text-xs text-ink-soft">
-                          Bunyi tik dan rana saat menjepret.
+                          Bunyi tik, suara angka, dan rana saat menjepret.
                         </span>
                       </span>
                     </label>
+                    <label
+                      className={cn(
+                        'flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-line bg-paper/60 px-3 text-sm text-ink',
+                        isCapturing && 'cursor-not-allowed opacity-60',
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={config.flash}
+                        disabled={isCapturing}
+                        onChange={(event) =>
+                          setConfig((prev) => ({ ...prev, flash: event.target.checked }))
+                        }
+                        className="h-5 w-5 rounded-[4px] border-line accent-coral"
+                      />
+                      <span>
+                        Efek kilat layar
+                        <span className="block text-xs text-ink-soft">
+                          Kilat putih singkat di layar saat rana ditekan.
+                        </span>
+                      </span>
+                    </label>
+                  </div>
+
+                  <div className="mt-5 border-t border-dashed border-line pt-4">
+                    <h3 className="text-[13px] font-semibold text-ink">Mode event</h3>
+                    <p className="mt-0.5 text-xs leading-relaxed text-ink-soft">
+                      Judul dan tanggal otomatis dipakai di halaman editor dan hasil cetak.
+                    </p>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      <SelectField
+                        label="Jenis event"
+                        value={config.eventKind}
+                        disabled={isCapturing}
+                        options={EVENT_KIND_OPTIONS}
+                        onChange={(value) =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            eventKind: value as SoloConfig['eventKind'],
+                          }))
+                        }
+                      />
+                      <label className="flex flex-col gap-1.5 text-[13px] text-ink">
+                        <span className="font-medium">Tanggal event</span>
+                        <input
+                          type="date"
+                          value={config.eventDate}
+                          disabled={isCapturing}
+                          onChange={(event) =>
+                            setConfig((prev) => ({ ...prev, eventDate: event.target.value }))
+                          }
+                          className="h-11 w-full rounded-sm border border-field bg-surface px-3 text-sm text-ink focus:border-ink/50 focus:outline-none disabled:opacity-60"
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1.5 text-[13px] text-ink sm:col-span-2">
+                        <span className="font-medium">Judul event</span>
+                        <input
+                          type="text"
+                          maxLength={60}
+                          value={config.eventTitle}
+                          disabled={isCapturing}
+                          placeholder={
+                            resolveEventTitle(config.eventKind, '') ||
+                            'Opsional, mis. Ulang tahun Ayu'
+                          }
+                          onChange={(event) =>
+                            setConfig((prev) => ({ ...prev, eventTitle: event.target.value }))
+                          }
+                          className="h-11 w-full rounded-sm border border-field bg-surface px-3 text-sm text-ink placeholder:text-ink-soft/70 focus:border-ink/50 focus:outline-none disabled:opacity-60"
+                        />
+                      </label>
+                    </div>
+                    {config.eventKind !== 'none' ? (
+                      <p className="mt-2 text-[12px] text-ink-soft">
+                        Event aktif: {eventKindLabel(config.eventKind)}
+                        {formatEventDate(config.eventDate)
+                          ? ` · ${formatEventDate(config.eventDate)}`
+                          : ''}
+                      </p>
+                    ) : null}
                   </div>
                 </Card>
 

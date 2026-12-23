@@ -237,6 +237,7 @@ export const ServerWsMessageSchema = z.discriminatedUnion('type', [
     z.object({ from: z.string(), mic: z.boolean(), cam: z.boolean() }).strict(),
   ),
   serverMessage('emote', z.object({ from: z.string(), emoji: z.string() }).strict()),
+  serverMessage('remote.shutter', z.object({ from: z.string().optional() }).strict()),
   serverMessage(
     'pong',
     z.object({ clientTime: z.number().int(), serverTime: z.number().int() }).strict(),

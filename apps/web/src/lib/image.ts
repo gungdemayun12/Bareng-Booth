@@ -36,6 +36,10 @@ export interface CaptureOptions {
   /** Balik horizontal, mengikuti pratinjau cermin. */
   mirror?: boolean
   quality?: number
+  /** Kecerahan kamera dalam persen (50-150), default 100. */
+  brightness?: number
+  /** Filter CSS tambahan, misalnya hasil `filterCss(filterId)`. */
+  filter?: string
 }
 
 /** Ambil satu frame dari elemen video sebagai data URL JPEG. */
@@ -43,7 +47,7 @@ export function captureVideoFrame(
   video: HTMLVideoElement,
   options: CaptureOptions = {},
 ): string | null {
-  const { maxEdge = 1600, mirror = false, quality = 0.9 } = options
+  const { maxEdge = 1600, mirror = false, quality = 0.9, brightness = 100, filter } = options
   const sourceWidth = video.videoWidth
   const sourceHeight = video.videoHeight
   if (!sourceWidth || !sourceHeight) return null
@@ -57,6 +61,14 @@ export function captureVideoFrame(
   canvas.height = height
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
+
+  const cssFilter = [
+    filter,
+    brightness !== 100 ? `brightness(${brightness}%)` : undefined,
+  ]
+    .filter(Boolean)
+    .join(' ')
+  if (cssFilter) ctx.filter = cssFilter
 
   if (mirror) {
     ctx.translate(width, 0)

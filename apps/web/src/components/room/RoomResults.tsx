@@ -15,6 +15,7 @@ import { Editor } from '@/components/editor/Editor'
 import { fetchPhotoBlob } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { createInitialDoc } from '@/lib/editor/defaults'
+import { formatEventDate, resolveEventTitle } from '@/lib/event'
 import { formatCompactDate, formatStamp } from '@/lib/editor/export'
 import { applyFilterToImage, drawDocumentToCanvas, isFilterIdentity } from '@/lib/editor/render'
 import type { EditorDoc } from '@/lib/editor/types'
@@ -303,7 +304,8 @@ export function RoomResults({
         filterId: config.filterId,
         dynamic: {
           names: namesLabel,
-          title: 'foto kita',
+          title: resolveEventTitle(config.eventKind, config.eventTitle) || 'foto kita',
+          date: formatEventDate(config.eventDate),
           room: code,
         },
       }),

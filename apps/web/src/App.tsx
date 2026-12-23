@@ -22,6 +22,9 @@ const SettingsPage = lazy(() =>
   import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 )
 const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })))
+const RemoteShutter = lazy(() =>
+  import('./pages/RemoteShutter').then((m) => ({ default: m.RemoteShutter })),
+)
 
 function RouteFallback() {
   return (
@@ -60,6 +63,7 @@ export function App() {
             <Route path="ruang/gabung/:code" element={<JoinRoom />} />
             <Route path="ruang/:code" element={<RoomLobby />} />
             <Route path="tema/:slug" element={<ThemeLanding />} />
+            <Route path="remote/:code" element={<RemoteShutter />} />
             <Route path="undangan/:token" element={<InvitePage />} />
             <Route path="masuk" element={<AppAccount />} />
             <Route path="daftar" element={<AppAccount />} />

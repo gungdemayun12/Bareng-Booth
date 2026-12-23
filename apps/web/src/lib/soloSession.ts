@@ -1,5 +1,12 @@
 import { del, get, set } from 'idb-keyval'
-import { getLayoutById, isLayoutId, type FilterId, type LayoutId } from '@barengbooth/shared'
+import {
+  EVENT_KINDS,
+  getLayoutById,
+  isLayoutId,
+  type EventKind,
+  type FilterId,
+  type LayoutId,
+} from '@barengbooth/shared'
 import { FILTER_PRESETS } from './editor/catalog'
 
 export interface SoloConfig {
@@ -9,6 +16,11 @@ export interface SoloConfig {
   mirror: boolean
   sound: boolean
   filterId: FilterId
+  brightness: number
+  flash: boolean
+  eventKind: EventKind
+  eventTitle: string
+  eventDate: string
 }
 
 export interface SoloSessionState {
@@ -28,6 +40,11 @@ export const DEFAULT_SOLO_CONFIG: SoloConfig = {
   mirror: true,
   sound: true,
   filterId: 'original',
+  brightness: 100,
+  flash: true,
+  eventKind: 'none',
+  eventTitle: '',
+  eventDate: '',
 }
 
 export function normalizeShots(shots: unknown, layoutId: LayoutId): (string | null)[] {
@@ -69,6 +86,10 @@ export function sanitizeSoloConfig(input: unknown): SoloConfig {
     if (typeof value !== 'number' || !Number.isFinite(value)) return fallback
     return Math.min(max, Math.max(min, Math.round(value)))
   }
+  const eventKind: EventKind =
+    typeof raw.eventKind === 'string' && (EVENT_KINDS as readonly string[]).includes(raw.eventKind)
+      ? (raw.eventKind as EventKind)
+      : DEFAULT_SOLO_CONFIG.eventKind
   return {
     layoutId,
     filterId,
@@ -76,6 +97,17 @@ export function sanitizeSoloConfig(input: unknown): SoloConfig {
     intervalSeconds: clampInt(raw.intervalSeconds, 1, 10, DEFAULT_SOLO_CONFIG.intervalSeconds),
     mirror: typeof raw.mirror === 'boolean' ? raw.mirror : DEFAULT_SOLO_CONFIG.mirror,
     sound: typeof raw.sound === 'boolean' ? raw.sound : DEFAULT_SOLO_CONFIG.sound,
+    brightness: clampInt(raw.brightness, 50, 150, DEFAULT_SOLO_CONFIG.brightness),
+    flash: typeof raw.flash === 'boolean' ? raw.flash : DEFAULT_SOLO_CONFIG.flash,
+    eventKind,
+    eventTitle:
+      typeof raw.eventTitle === 'string'
+        ? raw.eventTitle.trim().slice(0, 60)
+        : DEFAULT_SOLO_CONFIG.eventTitle,
+    eventDate:
+      typeof raw.eventDate === 'string'
+        ? raw.eventDate.trim().slice(0, 20)
+        : DEFAULT_SOLO_CONFIG.eventDate,
   }
 }
 

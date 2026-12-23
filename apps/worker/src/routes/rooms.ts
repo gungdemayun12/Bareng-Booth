@@ -16,13 +16,18 @@ import type { Env } from '../env'
 import { AppError, ok } from '../lib/errors'
 import { generateRoomCode, newId } from '../lib/ids'
 import { getAuthenticatedUser } from '../lib/auth'
-import { resolveParticipantSecret, signParticipantToken } from '../lib/tokens'
+import {
+  resolveParticipantSecret,
+  signParticipantToken,
+  verifyParticipantToken,
+} from '../lib/tokens'
 
 export const rooms = new Hono<{ Bindings: Env }>()
 
 type IpWindow = { windowStart: number; count: number }
 const createIpWindows = new Map<string, IpWindow>()
 const joinIpWindows = new Map<string, IpWindow>()
+const shutterLastAt = new Map<string, number>()
 
 function checkIpRateLimit(
   store: Map<string, IpWindow>,
@@ -411,6 +416,50 @@ rooms.post('/:code/invite', async (c) => {
     inviteeName: friend.name,
   }
   return ok(c, data, 201)
+})
+
+/**
+ * POST /api/rooms/:code/remote-shutter : picu rana dari HP host (QR remote shutter).
+ * Token peserta host dikirim di body `{ token }` atau header Authorization Bearer.
+ */
+rooms.post('/:code/remote-shutter', async (c) => {
+  const code = RoomCodeSchema.parse(c.req.param('code'))
+  const body = (await readJson(c)) as { token?: unknown } | null
+  const bearer = c.req.header('authorization')?.replace(/^Bearer\s+/i, '').trim()
+  const token =
+    typeof body?.token === 'string' && body.token.length > 0
+      ? body.token
+      : bearer && bearer.length > 0
+        ? bearer
+        : null
+  if (!token) {
+    throw new AppError('INVALID_TOKEN', 'Token remote shutter tidak ditemukan. Buat QR baru dari host.')
+  }
+  const secret = resolveParticipantSecret(c.env.PARTICIPANT_TOKEN_SECRET, c.env.APP_ENV)
+  const identity = await verifyParticipantToken(token, secret)
+  if (!identity || identity.roomCode !== code) {
+    throw new AppError('INVALID_TOKEN', 'Token remote shutter tidak valid atau kedaluwarsa.')
+  }
+  if (identity.role !== 'host') {
+    throw new AppError('FORBIDDEN', 'Remote shutter hanya bisa dipakai oleh host room.')
+  }
+  const now = Date.now()
+  if (shutterLastAt.size > 500) shutterLastAt.clear()
+  const last = shutterLastAt.get(identity.key) ?? 0
+  if (now - last < 250) {
+    throw new AppError('RATE_LIMITED', 'Terlalu cepat. Tunggu sebentar sebelum menjepret lagi.')
+  }
+  shutterLastAt.set(identity.key, now)
+
+  const stub = c.env.ROOMS.get(c.env.ROOMS.idFromName(code))
+  const response = await stub.fetch(
+    new Request('https://room.internal/internal/remote-shutter', { method: 'POST' }),
+  )
+  const result = (await response.json()) as { active?: boolean }
+  if (!result.active) {
+    throw new AppError('SESSION_NOT_ACTIVE', 'Belum ada sesi foto yang berjalan di room ini.')
+  }
+  return ok(c, { triggered: true })
 })
 
 /**

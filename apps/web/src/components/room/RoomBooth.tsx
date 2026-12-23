@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import { Camera, Check, TriangleAlert } from 'lucide-react'
-import {
-  LIMITS,
-  getLayoutById,
-  type Participant,
-} from '@barengbooth/shared'
+import { Camera, Check, Smartphone, TriangleAlert } from 'lucide-react'
+import { LIMITS, getLayoutById, type Participant } from '@barengbooth/shared'
 import { Button } from '@/components/Button'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { QrCode } from '@/components/QrCode'
 import { Card, Eyebrow } from '@/components/Section'
-import { DualCameraStage } from '@/components/room/DualCameraStage'
+import { CameraStage, type StagePeer } from '@/components/room/CameraStage'
 import { uploadShot, ApiClientError } from '@/lib/api'
-import { playShutter, playTick } from '@/lib/audio'
+import { playShutter, playTick, speakCountdownNumber, speakSenyum, stopSpeech } from '@/lib/audio'
 import { cn } from '@/lib/cn'
 import { filterCss } from '@/lib/editor/catalog'
+import { eventKindLabel } from '@/lib/event'
 import { captureVideoFrame } from '@/lib/image'
+import { poseForShot } from '@/lib/pose'
 import { COMPOSITION_META } from '@/lib/room/composition'
+import { remoteShutterUrl } from '@/lib/roomCode'
 import type { PeerVideoStatus } from '@/lib/useRoomPeerVideo'
 import type { ScheduledSessionState, ShotStatusState } from '@/lib/useRoomSocket'
 import type { CameraController } from '@/lib/useCamera'
@@ -40,6 +40,14 @@ function uploadErrorMessage(caught: unknown): string {
   return 'Foto belum terkirim. Periksa koneksi lalu coba kirim ulang.'
 }
 
+function participantUploadedAll(
+  participant: Participant,
+  shots: ScheduledSessionState['shots'],
+  shotStatuses: Record<number, ShotStatusState>,
+): boolean {
+  return shots.every((shot) => shotStatuses[shot.index]?.uploaded.includes(participant.key) ?? false)
+}
+
 export interface RoomBoothProps {
   code: string
   token: string
@@ -51,8 +59,9 @@ export interface RoomBoothProps {
   isHost: boolean
   localVideoRef: RefObject<HTMLVideoElement | null>
   camera: CameraController
-  remoteStream: MediaStream | null
-  peerStatus: PeerVideoStatus
+  remoteStreams: Map<string, MediaStream>
+  peerStatuses: Map<string, PeerVideoStatus>
+  subscribeShutter: (listener: () => void) => () => void
   onCancelSession: () => void
 }
 
@@ -67,12 +76,15 @@ export function RoomBooth({
   isHost,
   localVideoRef: videoRef,
   camera,
-  remoteStream,
-  peerStatus,
+  remoteStreams,
+  peerStatuses,
+  subscribeShutter,
   onCancelSession,
 }: RoomBoothProps) {
   const layout = getLayoutById(session.config.layoutId)
   const shots = session.shots
+  const brightness = session.config.brightness ?? 100
+  const flashEnabled = session.config.flash !== false
 
   const [now, setNow] = useState(() => getServerNow())
   const [flash, setFlash] = useState(false)
@@ -83,18 +95,23 @@ export function RoomBooth({
     () => typeof document !== 'undefined' && document.hidden,
   )
   const [confirmCancel, setConfirmCancel] = useState(false)
+  const [remoteTrigger, setRemoteTrigger] = useState(0)
+  const [remoteNotice, setRemoteNotice] = useState<string | null>(null)
 
   const aliveRef = useRef(true)
   const capturedRef = useRef<Set<number>>(new Set())
   const dataUrlsRef = useRef<Map<number, string>>(new Map())
   const lastTickRef = useRef<string>('')
   const flashTimerRef = useRef<number | undefined>(undefined)
+  const shotsRef = useRef(shots)
+  shotsRef.current = shots
 
   useEffect(() => {
     aliveRef.current = true
     return () => {
       aliveRef.current = false
       window.clearTimeout(flashTimerRef.current)
+      stopSpeech()
     }
   }, [])
 
@@ -150,14 +167,20 @@ export function RoomBooth({
     [session.sessionId, token],
   )
 
+  const filterValue =
+    session.config.filterId !== 'original' ? filterCss(session.config.filterId) : undefined
+
   const captureNow = useCallback(
     async (index: number): Promise<void> => {
+      if (flashEnabled) {
+        setFlash(true)
+        window.clearTimeout(flashTimerRef.current)
+        flashTimerRef.current = window.setTimeout(() => {
+          if (aliveRef.current) setFlash(false)
+        }, 140)
+      }
       playShutter(true)
-      setFlash(true)
-      window.clearTimeout(flashTimerRef.current)
-      flashTimerRef.current = window.setTimeout(() => {
-        if (aliveRef.current) setFlash(false)
-      }, 140)
+      speakSenyum(true)
       const video = videoRef.current
       const frame =
         video && video.videoWidth > 0
@@ -165,6 +188,8 @@ export function RoomBooth({
               maxEdge: LIMITS.CAPTURE_MAX_EDGE,
               mirror: session.config.mirror,
               quality: LIMITS.SHOT_JPEG_QUALITY,
+              brightness,
+              filter: filterValue,
             })
           : null
       if (!frame) {
@@ -179,8 +204,11 @@ export function RoomBooth({
       setPreviews((current) => ({ ...current, [index]: frame }))
       await upload(index, frame)
     },
-    [session.config.mirror, upload],
+    [brightness, filterValue, flashEnabled, session.config.mirror, upload, videoRef],
   )
+
+  const captureRef = useRef(captureNow)
+  captureRef.current = captureNow
 
   useEffect(() => {
     for (const shot of shots) {
@@ -201,6 +229,22 @@ export function RoomBooth({
     }
   }, [now, shots, captureNow])
 
+  useEffect(() => {
+    return subscribeShutter(() => setRemoteTrigger((value) => value + 1))
+  }, [subscribeShutter])
+
+  useEffect(() => {
+    if (remoteTrigger === 0) return
+    const pending = shotsRef.current.find((shot) => !capturedRef.current.has(shot.index))
+    if (!pending) {
+      setRemoteNotice('Semua jepretan sudah diambil.')
+      return
+    }
+    capturedRef.current.add(pending.index)
+    setRemoteNotice(`Jepretan ${pending.index + 1} dipicu dari remote shutter.`)
+    void captureRef.current(pending.index)
+  }, [remoteTrigger])
+
   const pendingShots = shots.filter((shot) => !capturedRef.current.has(shot.index))
   const upcoming = pendingShots[0] ?? null
   const remainingMs = upcoming ? upcoming.at - now : 0
@@ -219,6 +263,7 @@ export function RoomBooth({
       if (lastTickRef.current !== key) {
         lastTickRef.current = key
         playTick(true)
+        speakCountdownNumber(true, displaySeconds)
       }
     }
   }, [upcoming, displaySeconds])
@@ -229,17 +274,31 @@ export function RoomBooth({
     return state === 'done' || state === 'error' || state === 'missed'
   })
   const selfParticipant = participants.find((participant) => participant.key === selfKey) ?? null
-  const partner =
-    participants.find((participant) => participant.key !== selfKey && participant.online) ??
-    participants.find((participant) => participant.key !== selfKey) ??
-    null
-  const partnerUploaded = (index: number): boolean => {
-    if (!partner) return false
-    return shotStatuses[index]?.uploaded.includes(partner.key) ?? false
-  }
-  const partnerDone = shots.filter((shot) => partnerUploaded(shot.index)).length
+  const otherParticipants = participants
+    .filter((participant) => participant.key !== selfKey)
+    .slice()
+    .sort((a, b) => Number(b.online) - Number(a.online))
+  const stagePeers: StagePeer[] = otherParticipants.map((participant) => ({
+    key: participant.key,
+    name: participant.displayName,
+    online: participant.online,
+    stream: remoteStreams.get(participant.key) ?? null,
+    status: peerStatuses.get(participant.key) ?? 'idle',
+  }))
+  const waitingNames = otherParticipants
+    .filter((participant) => !participantUploadedAll(participant, shots, shotStatuses))
+    .map((participant) => participant.displayName)
+  const allOthersUploaded = waitingNames.length === 0
 
   const isLive = camera.status === 'live'
+  const pose = poseForShot(
+    session.sessionId,
+    upcoming?.index ?? Math.max(0, shots.length - 1),
+  )
+  const eventLabel =
+    session.config.eventKind && session.config.eventKind !== 'none'
+      ? session.config.eventTitle?.trim() || eventKindLabel(session.config.eventKind)
+      : null
 
   return (
     <div className="container-page pt-5 pb-10 sm:pt-8">
@@ -271,51 +330,70 @@ export function RoomBooth({
         </p>
       ) : null}
 
+      {remoteNotice ? (
+        <p
+          role="status"
+          className="mt-4 flex items-center gap-2 rounded-sm border border-mint/50 bg-mint-soft/60 px-3.5 py-2.5 text-[13px] font-medium text-mint-deep"
+        >
+          <Smartphone size={15} strokeWidth={1.5} aria-hidden="true" />
+          {remoteNotice}
+        </p>
+      ) : null}
+
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.35fr_0.65fr] lg:items-start">
         <div className="flex min-w-0 flex-col gap-5">
-          <DualCameraStage
+          <CameraStage
             localVideoRef={videoRef}
             localStream={camera.stream}
             cameraStatus={camera.status}
             cameraMessage={camera.message}
             onStartCamera={() => void camera.start()}
             mirror={session.config.mirror}
-            filterCssValue={
-              session.config.filterId !== 'original'
-                ? filterCss(session.config.filterId)
-                : undefined
-            }
+            filterCssValue={filterValue}
+            brightness={brightness}
             selfLabel={selfParticipant?.displayName ?? 'Kamu'}
-            partnerName={partner?.displayName ?? null}
-            partnerOnline={Boolean(partner?.online)}
-            remoteStream={remoteStream}
-            peerStatus={peerStatus}
+            peers={stagePeers}
             flash={flash}
+            headerTitle={
+              eventLabel
+                ? `Event ${eventLabel} · ${shots.length} jepretan`
+                : 'Photobooth bareng, dari mana saja'
+            }
             overlay={
               <div
                 role="status"
                 aria-live="polite"
-                className="pointer-events-none absolute inset-x-0 top-0 flex justify-center p-3 sm:p-4"
+                className="pointer-events-none absolute inset-x-0 top-0 flex justify-center p-2.5 sm:p-4"
               >
                 {upcoming ? (
-                  showNumber && displaySeconds !== null ? (
-                    <span className="flex flex-col items-center rounded-lg bg-[#1f1b2d]/75 px-5 py-3 text-center text-[#fff8f0] backdrop-blur-[2px]">
-                      <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#fff8f0]/85">
-                        Jepretan {upcoming.index + 1} dari {shots.length}
+                  <div className="flex max-w-[92%] flex-col items-center gap-2">
+                    <span className="flex items-center gap-2 rounded-full bg-[#1f1b2d]/80 px-3.5 py-1.5 text-center text-[12px] font-semibold text-[#fff8f0] backdrop-blur-[2px]">
+                      <span aria-hidden="true" className="text-base leading-none">
+                        {pose.emoji}
                       </span>
-                      <span className="font-display text-5xl font-semibold leading-none sm:text-6xl">
-                        {displaySeconds}
+                      <span>
+                        Pose {upcoming.index + 1}: {pose.title}
                       </span>
                     </span>
-                  ) : (
-                    <span className="rounded-full bg-[#1f1b2d]/75 px-4 py-2 text-[13px] font-semibold text-[#fff8f0]">
-                      {remainingMs > capSeconds * 1000
-                        ? `Bersiap, jepretan ${upcoming.index + 1} dalam ${Math.ceil(
-                            remainingMs / 1000,
-                          )} detik`
-                        : `Jepretan ${upcoming.index + 1}`}
-                    </span>
-                  )
+                    {showNumber && displaySeconds !== null ? (
+                      <span className="flex flex-col items-center rounded-lg bg-[#1f1b2d]/75 px-5 py-2.5 text-center text-[#fff8f0] backdrop-blur-[2px]">
+                        <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#fff8f0]/85">
+                          Jepretan {upcoming.index + 1} dari {shots.length}
+                        </span>
+                        <span className="font-display text-5xl font-semibold leading-none sm:text-6xl">
+                          {displaySeconds}
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-[#1f1b2d]/75 px-4 py-2 text-[13px] font-semibold text-[#fff8f0]">
+                        {remainingMs > capSeconds * 1000
+                          ? `Bersiap, jepretan ${upcoming.index + 1} dalam ${Math.ceil(
+                              remainingMs / 1000,
+                            )} detik`
+                          : `Jepretan ${upcoming.index + 1}: ${pose.hint}`}
+                      </span>
+                    )}
+                  </div>
                 ) : (
                   <span className="rounded-full bg-[#1f1b2d]/75 px-4 py-2 text-[13px] font-semibold text-[#fff8f0]">
                     {myFinished ? 'Semua jepretanmu selesai' : 'Menyelesaikan jepretan terakhir'}
@@ -366,6 +444,7 @@ export function RoomBooth({
                 {shots.map((shot) => {
                   const state = uploadStates[shot.index]
                   const preview = previews[shot.index]
+                  const shotPose = poseForShot(session.sessionId, shot.index)
                   return (
                     <li
                       key={shot.index}
@@ -387,6 +466,9 @@ export function RoomBooth({
                       <div className="min-w-0 flex-1">
                         <p className="text-[13px] font-semibold text-ink">
                           Jepretan {shot.index + 1}
+                          <span className="ml-1.5 text-[11px] font-medium text-ink-soft">
+                            {shotPose.emoji} {shotPose.title}
+                          </span>
                         </p>
                         {state ? (
                           <span
@@ -450,18 +532,18 @@ export function RoomBooth({
                 </span>
                 <div>
                   <p className="text-sm font-semibold text-ink">
-                    {partner
-                      ? partnerUploadedAll(partner, shots, shotStatuses)
+                    {otherParticipants.length === 0
+                      ? 'Jepretanmu sudah selesai'
+                      : allOthersUploaded
                         ? 'Semua foto sudah terkumpul'
-                        : 'Jepretanmu sudah selesai'
-                      : 'Jepretanmu sudah selesai'}
+                        : 'Jepretanmu sudah selesai'}
                   </p>
                   <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">
-                    {partner
-                      ? partnerUploadedAll(partner, shots, shotStatuses)
+                    {otherParticipants.length === 0
+                      ? 'Belum ada peserta lain yang terdaftar, jadi sesi menunggu sampai batas waktu unggah.'
+                      : allOthersUploaded
                         ? 'Hasil akan segera tampil otomatis di layar ini.'
-                        : `Menunggu ${partner.displayName} menyelesaikan unggahan. Halaman hasil terbuka otomatis begitu semua foto masuk.`
-                      : 'Pasangan belum bergabung, jadi sesi menunggu sampai batas waktu unggah.'}
+                        : `Menunggu ${waitingNames.join(', ')} menyelesaikan unggahan. Halaman hasil terbuka otomatis begitu semua foto masuk.`}
                   </p>
                 </div>
               </div>
@@ -471,52 +553,70 @@ export function RoomBooth({
 
         <aside className="flex min-w-0 flex-col gap-5">
           <Card>
-            <h2 className="text-lg font-semibold tracking-tight text-ink">Pasanganmu</h2>
-            {partner ? (
-              <>
-                <div className="mt-3 flex items-center gap-3">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-coral-soft font-display text-lg text-coral-deep">
-                    {partner.displayName.charAt(0).toUpperCase() || '?'}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-ink">{partner.displayName}</p>
-                    <p className="flex items-center gap-1.5 text-[12px] text-ink-soft">
-                      <span
-                        className={cn(
-                          'h-1.5 w-1.5 rounded-full',
-                          partner.online ? 'bg-mint' : 'bg-ink/25',
-                        )}
-                      />
-                      {partner.online ? 'online' : 'offline'}
-                    </p>
-                  </div>
-                </div>
-                <p className="mt-4 text-[13px] font-medium text-ink">
-                  {partnerDone} dari {shots.length} foto terkirim
-                </p>
-                <ul className="mt-2 flex flex-wrap gap-2" aria-label="Status unggahan pasangan">
-                  {shots.map((shot) => {
-                    const uploaded = partnerUploaded(shot.index)
-                    return (
-                      <li
-                        key={shot.index}
-                        className={cn(
-                          'flex h-9 min-w-9 items-center justify-center gap-1 rounded-md border-2 px-2 text-[12px] font-semibold',
-                          uploaded
-                            ? 'border-mint bg-mint-soft text-mint-deep'
-                            : 'border-dashed border-line text-ink-soft',
-                        )}
-                      >
-                        {uploaded ? <Check size={13} strokeWidth={1.5} aria-hidden="true" /> : null}
-                        <span>
-                          {shot.index + 1}
-                          {uploaded ? ' terkirim' : ' menunggu'}
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold tracking-tight text-ink">Peserta lain</h2>
+              <span className="text-[12px] text-ink-soft">
+                {otherParticipants.filter((participant) => participant.online).length} online
+              </span>
+            </div>
+            {otherParticipants.length > 0 ? (
+              <ul className="mt-3 flex flex-col gap-4">
+                {otherParticipants.map((participant) => {
+                  const uploadedCount = shots.filter(
+                    (shot) => shotStatuses[shot.index]?.uploaded.includes(participant.key) ?? false,
+                  ).length
+                  return (
+                    <li key={participant.key}>
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-coral-soft font-display text-base text-coral-deep">
+                          {participant.displayName.charAt(0).toUpperCase() || '?'}
                         </span>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold text-ink">
+                            {participant.displayName}
+                          </p>
+                          <p className="flex items-center gap-1.5 text-[12px] text-ink-soft">
+                            <span
+                              className={cn(
+                                'h-1.5 w-1.5 rounded-full',
+                                participant.online ? 'bg-mint' : 'bg-ink/25',
+                              )}
+                            />
+                            {participant.online ? 'online' : 'offline'}
+                            <span aria-hidden="true">·</span>
+                            {uploadedCount} dari {shots.length} foto
+                          </p>
+                        </div>
+                      </div>
+                      <ul
+                        className="mt-2 flex flex-wrap gap-1.5"
+                        aria-label={`Status unggahan ${participant.displayName}`}
+                      >
+                        {shots.map((shot) => {
+                          const uploaded =
+                            shotStatuses[shot.index]?.uploaded.includes(participant.key) ?? false
+                          return (
+                            <li
+                              key={shot.index}
+                              className={cn(
+                                'flex h-8 min-w-8 items-center justify-center gap-1 rounded-md border-2 px-1.5 text-[11px] font-semibold',
+                                uploaded
+                                  ? 'border-mint bg-mint-soft text-mint-deep'
+                                  : 'border-dashed border-line text-ink-soft',
+                              )}
+                            >
+                              {uploaded ? (
+                                <Check size={12} strokeWidth={1.5} aria-hidden="true" />
+                              ) : null}
+                              <span>{shot.index + 1}</span>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    </li>
+                  )
+                })}
+              </ul>
             ) : (
               <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">
                 Belum ada peserta lain di room ini. Kamu tetap bisa menjepret; hasil menunggu sampai
@@ -524,6 +624,30 @@ export function RoomBooth({
               </p>
             )}
           </Card>
+
+          {isHost ? (
+            <Card>
+              <div className="flex items-center gap-2">
+                <Smartphone size={17} strokeWidth={1.5} aria-hidden="true" className="text-coral-deep" />
+                <h2 className="text-[15px] font-semibold text-ink">Remote shutter</h2>
+              </div>
+              <p className="mt-1 text-[13px] leading-relaxed text-ink-soft">
+                Scan QR ini dari HP untuk memicu rana kapan saja selama sesi berjalan.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <QrCode
+                  value={remoteShutterUrl(code, token)}
+                  size={112}
+                  label="QR remote shutter"
+                  caption="Scan untuk remote"
+                />
+                <p className="min-w-[10rem] flex-1 text-[12px] leading-relaxed text-ink-soft">
+                  Biarkan halaman remote terbuka di HP. Tekan tombol besar untuk mengambil jepretan
+                  berikutnya di semua kamera.
+                </p>
+              </div>
+            </Card>
+          ) : null}
 
           <Card>
             <h2 className="text-[15px] font-semibold text-ink">Detail sesi</h2>
@@ -548,6 +672,16 @@ export function RoomBooth({
                 <dt className="text-ink-soft">Jeda antar jepretan</dt>
                 <dd className="font-medium text-ink">{session.config.intervalSeconds} detik</dd>
               </div>
+              <div className="flex justify-between gap-3">
+                <dt className="text-ink-soft">Kecerahan kamera</dt>
+                <dd className="font-medium text-ink">{brightness}%</dd>
+              </div>
+              {eventLabel ? (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-ink-soft">Event</dt>
+                  <dd className="text-right font-medium text-ink">{eventLabel}</dd>
+                </div>
+              ) : null}
             </dl>
             {!isHost ? (
               <p className="mt-4 text-[12px] leading-relaxed text-ink-soft">
@@ -572,12 +706,4 @@ export function RoomBooth({
       />
     </div>
   )
-}
-
-function partnerUploadedAll(
-  partner: Participant,
-  shots: ScheduledSessionState['shots'],
-  shotStatuses: Record<number, ShotStatusState>,
-): boolean {
-  return shots.every((shot) => shotStatuses[shot.index]?.uploaded.includes(partner.key) ?? false)
 }

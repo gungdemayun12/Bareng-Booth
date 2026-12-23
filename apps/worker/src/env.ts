@@ -17,6 +17,8 @@ export interface Env {
   APP_NAME?: string
   APP_URL?: string
   CDN_URL?: string
+  /** Daftar email admin dipisah koma (opsional) untuk membuka panel /admin. */
+  ADMIN_EMAILS?: string
 
   // Secrets
   PARTICIPANT_TOKEN_SECRET?: string

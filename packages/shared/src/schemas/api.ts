@@ -130,3 +130,153 @@ export interface SessionDetailResponse {
   startedAt: number
   completedAt: number | null
 }
+
+// ---------------------------------------------------------------------------
+// Halaman share publik (/g/:slug)
+// ---------------------------------------------------------------------------
+
+export interface ShareDetailResponse {
+  slug: string
+  title: string
+  mime: string
+  width: number | null
+  height: number | null
+  createdAt: number
+  ownerName: string | null
+  fileUrl: string
+  downloadUrl: string
+}
+
+// ---------------------------------------------------------------------------
+// Teman
+// ---------------------------------------------------------------------------
+
+export const FRIEND_STATUSES = ['pending', 'accepted', 'declined', 'blocked'] as const
+export type FriendStatus = (typeof FRIEND_STATUSES)[number]
+
+export const FriendCodeSchema = z
+  .string()
+  .trim()
+  .transform((value) => value.toUpperCase())
+  .pipe(z.string().regex(/^[A-Z0-9]{8}$/, 'Kode teman harus 8 karakter huruf/angka.'))
+
+export const SendFriendRequestInputSchema = z.object({ code: FriendCodeSchema }).strict()
+export type SendFriendRequestInput = z.infer<typeof SendFriendRequestInputSchema>
+
+export interface FriendUserDto {
+  id: string
+  name: string
+  image: string | null
+  friendCode: string
+}
+
+export interface FriendEdgeDto {
+  id: string
+  status: FriendStatus
+  createdAt: number
+  user: FriendUserDto
+}
+
+export interface FriendsListResponse {
+  friends: FriendEdgeDto[]
+  incoming: FriendEdgeDto[]
+  outgoing: FriendEdgeDto[]
+}
+
+// ---------------------------------------------------------------------------
+// Undangan room
+// ---------------------------------------------------------------------------
+
+export const CreateInviteInputSchema = z.object({ friendUserId: z.string().trim().min(1).max(80) }).strict()
+export type CreateInviteInput = z.infer<typeof CreateInviteInputSchema>
+
+export interface InviteDetailResponse {
+  token: string
+  status: 'pending' | 'accepted' | 'declined' | 'expired'
+  valid: boolean
+  room: {
+    code: string
+    name: string | null
+    status: RoomStatus
+    seatsLeft: number
+  } | null
+  inviterName: string | null
+}
+
+export interface CreateInviteResponse {
+  inviteId: string
+  token: string
+  inviteUrl: string
+  inviteeName: string
+}
+
+// ---------------------------------------------------------------------------
+// Akun & preferensi tampilan
+// ---------------------------------------------------------------------------
+
+export const UpdateProfileInputSchema = z
+  .object({ name: DisplayNameSchema })
+  .strict()
+export type UpdateProfileInput = z.infer<typeof UpdateProfileInputSchema>
+
+export const AppPreferencesSchema = z
+  .object({
+    theme: z.enum(['light', 'dark', 'system']),
+    defaultLayoutId: z.enum(LAYOUT_IDS),
+    defaultFilterId: z.string().trim().min(1).max(40),
+    mirrorSelfie: z.boolean(),
+    reducedMotion: z.boolean(),
+  })
+  .strict()
+export type AppPreferences = z.infer<typeof AppPreferencesSchema>
+
+export interface MeResponse {
+  user: {
+    id: string
+    name: string
+    email: string
+    image: string | null
+    friendCode: string
+    role: 'user' | 'admin'
+    createdAt: number
+  } | null
+}
+
+// ---------------------------------------------------------------------------
+// Admin katalog
+// ---------------------------------------------------------------------------
+
+export const CatalogKindSchema = z.enum(['templates', 'borders', 'backgrounds', 'stickers'])
+export type CatalogKind = z.infer<typeof CatalogKindSchema>
+
+export interface AdminCatalogItem {
+  id: string
+  slug: string
+  name: string
+  category: string
+  isActive: boolean
+  sortOrder: number
+  detail: string | null
+}
+
+export interface AdminCatalogListResponse {
+  kind: CatalogKind
+  items: AdminCatalogItem[]
+}
+
+export const AdminCatalogUpsertSchema = z
+  .object({
+    slug: z.string().trim().min(1).max(60),
+    name: z.string().trim().min(1).max(80),
+    category: z.string().trim().min(1).max(40).default('klasik'),
+    isActive: z.boolean().default(true),
+    sortOrder: z.number().int().min(0).max(9999).default(0),
+    detail: z.string().trim().max(400).nullable().optional(),
+  })
+  .strict()
+export type AdminCatalogUpsert = z.infer<typeof AdminCatalogUpsertSchema>
+
+export interface AdminMeResponse {
+  isAdmin: boolean
+  email: string | null
+}

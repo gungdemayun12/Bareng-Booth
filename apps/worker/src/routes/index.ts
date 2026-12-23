@@ -3,12 +3,17 @@ import type { HealthResponse } from '@barengbooth/shared'
 import type { Env } from '../env'
 import { WORKER_VERSION } from '../env'
 import { ok } from '../lib/errors'
+import { account } from './account'
+import { admin } from './admin'
 import { auth } from './auth'
 import { catalog } from './catalog'
 import { files } from './files'
+import { friends } from './friends'
 import { gallery } from './gallery'
+import { invites } from './invites'
 import { rooms } from './rooms'
 import { sessions } from './sessions'
+import { share } from './share'
 import { telemetry } from './telemetry'
 
 export const api = new Hono<{ Bindings: Env }>()
@@ -54,10 +59,15 @@ api.get('/health', async (c) => {
   return ok(c, data, d1 === 'ok' ? 200 : 503)
 })
 
+api.route('/me', account)
+api.route('/admin', admin)
 api.route('/auth', auth)
 api.route('/catalog', catalog)
 api.route('/files', files)
+api.route('/friends', friends)
 api.route('/gallery', gallery)
+api.route('/invites', invites)
 api.route('/rooms', rooms)
 api.route('/sessions', sessions)
+api.route('/share', share)
 api.route('/client-errors', telemetry)

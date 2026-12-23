@@ -1,12 +1,22 @@
 import type {
   ApiErrorCode,
   ApiResponse,
+  AdminCatalogItem,
+  AdminCatalogListResponse,
+  AdminCatalogUpsert,
+  AdminMeResponse,
+  CatalogKind,
+  CreateInviteResponse,
+  FriendsListResponse,
   HealthResponse,
+  InviteDetailResponse,
   JoinRoomInput,
   CreateRoomInput,
+  MeResponse,
   RoomEnterResponse,
   RoomPreviewResponse,
   SessionDetailResponse,
+  ShareDetailResponse,
   UploadShotResponse,
 } from '@barengbooth/shared'
 
@@ -160,3 +170,127 @@ export async function fetchPhotoBlob(photoId: string, token: string): Promise<Bl
   }
   return response.blob()
 }
+
+// ---------------------------------------------------------------------------
+// Akun (/api/me)
+// ---------------------------------------------------------------------------
+
+export function fetchMe(): Promise<MeResponse> {
+  return request<MeResponse>('/api/me')
+}
+
+export function updateProfileName(name: string): Promise<{ id: string; name: string }> {
+  return request<{ id: string; name: string }>('/api/me', {
+    method: 'PATCH',
+    body: JSON.stringify({ name }),
+  })
+}
+
+export function deleteMyAccount(): Promise<{ deleted: boolean }> {
+  return request<{ deleted: boolean }>('/api/me', { method: 'DELETE' })
+}
+
+// ---------------------------------------------------------------------------
+// Teman (/api/friends)
+// ---------------------------------------------------------------------------
+
+export function listFriends(): Promise<FriendsListResponse> {
+  return request<FriendsListResponse>('/api/friends')
+}
+
+export function sendFriendRequest(code: string): Promise<{ status: string }> {
+  return request<{ status: string }>('/api/friends/request', {
+    method: 'POST',
+    body: JSON.stringify({ code }),
+  })
+}
+
+export function respondFriendRequest(
+  id: string,
+  action: 'accept' | 'decline',
+): Promise<{ status: string }> {
+  return request<{ status: string }>(
+    `/api/friends/${encodeURIComponent(id)}/${action}`,
+    { method: 'POST' },
+  )
+}
+
+export function removeFriend(id: string): Promise<{ deleted: boolean }> {
+  return request<{ deleted: boolean }>(`/api/friends/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Undangan room (/api/invites, /api/rooms/:code/invite)
+// ---------------------------------------------------------------------------
+
+export function getInvite(token: string): Promise<InviteDetailResponse> {
+  return request<InviteDetailResponse>(`/api/invites/${encodeURIComponent(token)}`)
+}
+
+export function acceptInvite(token: string): Promise<{ accepted: boolean; code: string }> {
+  return request<{ accepted: boolean; code: string }>(
+    `/api/invites/${encodeURIComponent(token)}/accept`,
+    { method: 'POST' },
+  )
+}
+
+export function createRoomInvite(
+  code: string,
+  friendUserId: string,
+): Promise<CreateInviteResponse> {
+  return request<CreateInviteResponse>(`/api/rooms/${encodeURIComponent(code)}/invite`, {
+    method: 'POST',
+    body: JSON.stringify({ friendUserId }),
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Halaman berbagi publik (/api/share/:slug)
+// ---------------------------------------------------------------------------
+
+export function getShareDetail(slug: string): Promise<ShareDetailResponse> {
+  return request<ShareDetailResponse>(`/api/share/${encodeURIComponent(slug)}`)
+}
+
+// ---------------------------------------------------------------------------
+// Admin katalog (/api/admin)
+// ---------------------------------------------------------------------------
+
+export function getAdminMe(): Promise<AdminMeResponse> {
+  return request<AdminMeResponse>('/api/admin/me')
+}
+
+export function listAdminCatalog(kind: CatalogKind): Promise<AdminCatalogListResponse> {
+  return request<AdminCatalogListResponse>(`/api/admin/catalog/${kind}`)
+}
+
+export function createAdminCatalogItem(
+  kind: CatalogKind,
+  input: AdminCatalogUpsert,
+): Promise<{ id: string }> {
+  return request<{ id: string }>(`/api/admin/catalog/${kind}`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
+export function updateAdminCatalogItem(
+  kind: CatalogKind,
+  id: string,
+  input: AdminCatalogUpsert,
+): Promise<{ id: string }> {
+  return request<{ id: string }>(`/api/admin/catalog/${kind}/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  })
+}
+
+export function deleteAdminCatalogItem(kind: CatalogKind, id: string): Promise<{ deleted: boolean }> {
+  return request<{ deleted: boolean }>(`/api/admin/catalog/${kind}/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  })
+}
+
+export type { AdminCatalogItem }

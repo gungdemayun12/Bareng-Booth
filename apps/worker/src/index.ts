@@ -1,11 +1,12 @@
 import { Hono } from 'hono'
 import { ZodError } from 'zod'
-import type { ApiFailure } from '@barengbooth/shared'
+import type { ApiFailure, ShareDetailResponse } from '@barengbooth/shared'
 import type { Env } from './env'
 import { RoomDO } from './durable/room'
 import { AppError } from './lib/errors'
 import { deletePhoto } from './lib/photo-storage'
 import { api } from './routes'
+import { getShareDetail } from './routes/share'
 
 export { RoomDO }
 
@@ -20,6 +21,58 @@ app.use('/api/*', async (c, next) => {
 })
 
 app.route('/api', api)
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
+/** Sisipkan meta OG/Twitter pada index.html agar pratinjau tautan berbagi tampil rapi. */
+function injectShareMeta(html: string, detail: ShareDetailResponse, origin: string): string {
+  const pageTitle = `${detail.title} · BarengBooth`
+  const description = detail.ownerName
+    ? `Foto bareng hasil BarengBooth dari ${detail.ownerName}. Buka tautannya untuk melihat dan mengunduh.`
+    : 'Foto hasil BarengBooth. Buka tautannya untuk melihat dan mengunduh.'
+  const image = `${origin}${detail.fileUrl}`
+  const pageUrl = `${origin}/g/${detail.slug}`
+
+  let out = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(pageTitle)}</title>`)
+  const propertyTags: Array<[string, string]> = [
+    ['og:url', pageUrl],
+    ['og:title', pageTitle],
+    ['og:description', description],
+    ['og:image', image],
+  ]
+  for (const [property, content] of propertyTags) {
+    out = out.replace(
+      new RegExp(`<meta\\s+property="${property}"\\s+content="[^"]*"\\s*\\/?>`, 'i'),
+      `<meta property="${property}" content="${escapeHtml(content)}" />`,
+    )
+  }
+  out = out.replace(
+    /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i,
+    `<meta name="twitter:image" content="${escapeHtml(image)}" />`,
+  )
+  return out
+}
+
+/** `/g/:slug` : halaman berbagi publik. HTML yang disajikan disisipi meta OG/Twitter. */
+app.get('/g/:slug', async (c) => {
+  const assetResponse = await c.env.ASSETS.fetch(
+    new Request(new URL('/index.html', c.req.url), { headers: c.req.raw.headers }),
+  )
+  const html = await assetResponse.text()
+  const detail = await getShareDetail(c.env, c.req.param('slug'))
+  if (!detail) return c.html(html)
+
+  const origin = (
+    c.env.APP_URL && c.env.APP_URL.startsWith('http') ? c.env.APP_URL : new URL(c.req.url).origin
+  ).replace(/\/+$/, '')
+  return c.html(injectShareMeta(html, detail, origin))
+})
 
 app.notFound((c) => {
   const body: ApiFailure = {

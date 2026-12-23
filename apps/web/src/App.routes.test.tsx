@@ -16,12 +16,13 @@ describe('sitemap aplikasi (PRD §13.2)', () => {
     ['/ruang/baru', 'Buka bilik foto baru.'],
     ['/ruang/gabung', 'Masuk ke bilik fotonya.'],
     ['/app', 'Memuat akun dan galeri...'],
-    ['/app/teman', 'Memuat akun dan galeri...'],
+    ['/app/teman', 'Masuk dulu untuk mengelola teman.'],
     ['/app/galeri', 'Memuat akun dan galeri...'],
+    ['/app/pengaturan', 'Masuk dulu untuk membuka pengaturan akun.'],
     ['/masuk', 'Memuat akun dan galeri...'],
-    ['/undangan/token-abc', 'Undangan room belum aktif.'],
+    ['/undangan/token-abc', 'Undangan tidak bisa dipakai.'],
     ['/g/slug-abc', 'Halaman ini belum bisa dibuka.'],
-    ['/admin', 'Panel admin sedang disiapkan.'],
+    ['/admin', 'Panel admin hanya untuk akun admin.'],
     ['/tidak-ada', 'Halaman ini tidak ada di album.'],
   ])('merender %s dengan judul yang benar', async (path, heading) => {
     renderAt(path)

@@ -1,10 +1,12 @@
 import { Hono } from 'hono'
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, isNull, or, sql } from 'drizzle-orm'
 import {
+  CreateInviteInputSchema,
   CreateRoomInputSchema,
   JoinRoomInputSchema,
   LIMITS,
   RoomCodeSchema,
+  type CreateInviteResponse,
   type RoomEnterResponse,
   type RoomPreviewResponse,
   type RoomStatus,
@@ -13,6 +15,7 @@ import { createDb, schema } from '../db/client'
 import type { Env } from '../env'
 import { AppError, ok } from '../lib/errors'
 import { generateRoomCode, newId } from '../lib/ids'
+import { getAuthenticatedUser } from '../lib/auth'
 import { resolveParticipantSecret, signParticipantToken } from '../lib/tokens'
 
 export const rooms = new Hono<{ Bindings: Env }>()
@@ -320,6 +323,92 @@ rooms.post('/:code/join', async (c) => {
     },
     participantToken,
     shareUrl: shareUrl(baseUrl, room.code),
+  }
+  return ok(c, data, 201)
+})
+
+/**
+ * POST /api/rooms/:code/invite : kirim undangan room ke teman (yang sudah berteman).
+ * Menghasilkan tautan /undangan/:token yang bisa dibuka penerima.
+ */
+rooms.post('/:code/invite', async (c) => {
+  const user = await getAuthenticatedUser(c)
+  if (!user) throw new AppError('AUTH_REQUIRED', 'Masuk dengan Google dulu untuk mengundang teman.')
+  const code = RoomCodeSchema.parse(c.req.param('code'))
+  const input = CreateInviteInputSchema.parse(await readJson(c))
+  const db = createDb(c.env.DB)
+  const now = Date.now()
+
+  const roomRows = await db.select().from(schema.rooms).where(eq(schema.rooms.code, code)).limit(1)
+  const room = roomRows[0]
+  if (!room) throw new AppError('ROOM_NOT_FOUND', 'Room tidak ditemukan.')
+  if (room.status === 'ended' || room.status === 'expired' || room.expiresAt <= now) {
+    throw new AppError('ROOM_ENDED', 'Room ini sudah berakhir.')
+  }
+  if (input.friendUserId === user.id) {
+    throw new AppError('BAD_REQUEST', 'Tidak bisa mengundang diri sendiri.')
+  }
+
+  const friendRows = await db
+    .select({ id: schema.users.id, name: schema.users.name })
+    .from(schema.users)
+    .where(eq(schema.users.id, input.friendUserId))
+    .limit(1)
+  const friend = friendRows[0]
+  if (!friend) throw new AppError('NOT_FOUND', 'Teman tidak ditemukan.')
+
+  const friendshipRows = await db
+    .select({ id: schema.friends.id })
+    .from(schema.friends)
+    .where(
+      and(
+        eq(schema.friends.status, 'accepted'),
+        or(
+          and(eq(schema.friends.requesterId, user.id), eq(schema.friends.addresseeId, input.friendUserId)),
+          and(eq(schema.friends.requesterId, input.friendUserId), eq(schema.friends.addresseeId, user.id)),
+        ),
+      ),
+    )
+    .limit(1)
+  if (!friendshipRows[0]) {
+    throw new AppError('BAD_REQUEST', 'Hanya bisa mengundang teman yang sudah berteman.')
+  }
+
+  const existingRows = await db
+    .select()
+    .from(schema.roomInvites)
+    .where(
+      and(
+        eq(schema.roomInvites.roomId, room.id),
+        eq(schema.roomInvites.inviteeUserId, input.friendUserId),
+        eq(schema.roomInvites.status, 'pending'),
+      ),
+    )
+    .limit(1)
+
+  let token = existingRows[0]?.token
+  let inviteId = existingRows[0]?.id
+  if (!token || !inviteId) {
+    inviteId = newId('inv')
+    token = `${newId('tok')}${newId('tok')}`.replace(/-/g, '').slice(0, 32)
+    await db.insert(schema.roomInvites).values({
+      id: inviteId,
+      roomId: room.id,
+      inviterUserId: user.id,
+      inviteeUserId: input.friendUserId,
+      token,
+      status: 'pending',
+      createdAt: now,
+      expiresAt: now + LIMITS.ROOM_TTL_MS,
+    })
+  }
+
+  const baseUrl = c.env.APP_URL || new URL(c.req.url).origin
+  const data: CreateInviteResponse = {
+    inviteId,
+    token,
+    inviteUrl: `${baseUrl.replace(/\/+$/, '')}/undangan/${token}`,
+    inviteeName: friend.name,
   }
   return ok(c, data, 201)
 })

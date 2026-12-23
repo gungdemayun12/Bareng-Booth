@@ -13,15 +13,15 @@ const SoloStudio = lazy(() => import('./pages/SoloStudio').then((m) => ({ defaul
 const ThemeLanding = lazy(() =>
   import('./pages/ThemeLanding').then((m) => ({ default: m.ThemeLanding })),
 )
-const AdminPlaceholder = lazy(() =>
-  import('./pages/Placeholders').then((m) => ({ default: m.AdminPlaceholder })),
+const SharePage = lazy(() => import('./pages/SharePage').then((m) => ({ default: m.SharePage })))
+const InvitePage = lazy(() => import('./pages/InvitePage').then((m) => ({ default: m.InvitePage })))
+const FriendsPage = lazy(() =>
+  import('./pages/FriendsPage').then((m) => ({ default: m.FriendsPage })),
 )
-const InvitePlaceholder = lazy(() =>
-  import('./pages/Placeholders').then((m) => ({ default: m.InvitePlaceholder })),
+const SettingsPage = lazy(() =>
+  import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 )
-const SharePlaceholder = lazy(() =>
-  import('./pages/Placeholders').then((m) => ({ default: m.SharePlaceholder })),
-)
+const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })))
 
 function RouteFallback() {
   return (
@@ -60,16 +60,16 @@ export function App() {
             <Route path="ruang/gabung/:code" element={<JoinRoom />} />
             <Route path="ruang/:code" element={<RoomLobby />} />
             <Route path="tema/:slug" element={<ThemeLanding />} />
-            <Route path="undangan/:token" element={<InvitePlaceholder />} />
+            <Route path="undangan/:token" element={<InvitePage />} />
             <Route path="masuk" element={<AppAccount />} />
             <Route path="daftar" element={<AppAccount />} />
             <Route path="app" element={<AppAccount />} />
-            <Route path="app/teman" element={<AppAccount />} />
+            <Route path="app/teman" element={<FriendsPage />} />
             <Route path="app/galeri" element={<AppAccount />} />
             <Route path="app/galeri/:id" element={<AppAccount />} />
-            <Route path="app/pengaturan" element={<AppAccount />} />
-            <Route path="g/:slug" element={<SharePlaceholder />} />
-            <Route path="admin" element={<AdminPlaceholder />} />
+            <Route path="app/pengaturan" element={<SettingsPage />} />
+            <Route path="g/:slug" element={<SharePage />} />
+            <Route path="admin" element={<AdminPage />} />
             <Route path="syarat" element={<Legal slug="syarat" />} />
             <Route path="privasi" element={<Legal slug="privasi" />} />
 

@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { LIMITS } from '@barengbooth/shared'
 import { Button, buttonStyles } from '@/components/Button'
+import { AppNav } from '@/components/AppNav'
 import { FramePreview } from '@/components/editor/FramePreview'
 import { Card, PageHeader } from '@/components/Section'
 import { FRAME_COLLECTIONS } from '@/lib/editor/collections'
@@ -143,7 +144,11 @@ export function AppAccount() {
   }
 
   const copyShareUrl = async (item: GalleryItem) => {
-    const url = `${window.location.origin}${item.fileUrl}`
+    if (!item.shareSlug) {
+      setError('Aktifkan berbagi (Publik) terlebih dahulu agar tautan bisa dibagikan.')
+      return
+    }
+    const url = `${window.location.origin}/g/${item.shareSlug}`
     try {
       await navigator.clipboard.writeText(url)
       setCopiedId(item.id)
@@ -277,6 +282,8 @@ export function AppAccount() {
       />
 
       <div className="container-page flex flex-col gap-10 py-8 sm:py-10">
+        <AppNav />
+
         {error ? (
           <p
             role="alert"
